@@ -3,3 +3,10 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 logs/*.jsonl
+
+.env
+.env.*
+*.key
+*.keystore
+contracts/out/
+contracts/cache/
