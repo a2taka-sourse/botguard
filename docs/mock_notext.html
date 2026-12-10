@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+(() => {
+  const tBoot = performance.now();
+  const state = {
+    boot_ts: Date.now(),
+    ttfa_ms: null,
+    first_action_t: null,
+    last_action_t: null,
+    inter_action_ms: [],
+    invalid_clicks: 0,
+    invalid_points: [],
+    actions: [],
+    end_t: null,
+    retry_t: null,
+    ttc_to_end_ms: null,
+    ttc_to_retry_ms: null,
+    outcome: null,
+    reached_board: 0,
+    used_scan: false,
+  };
+
+  // 有効ターゲット以外の押下を自動カウント
+  document.addEventListener("pointerdown", (ev) => {
+    const now = performance.now();
+    const hit = ev.target && ev.target.closest ? ev.target.closest("[data-k='v']") : null;
+    if (!hit) {
+      state.invalid_clicks += 1;
+      state.invalid_points.push({
+        t: Math.round(now - tBoot),
+        x: Math.round(ev.clientX),
+        y: Math.round(ev.clientY),
+      });
+    }
+  }, true);
+
+  function markValidAction(kind, meta = {}) {
+    const now = performance.now();
+    if (state.ttfa_ms === null) {
+      state.ttfa_ms = Math.round(now - tBoot);
+      state.first_action_t = now;
+    } else if (state.last_action_t !== null) {
+      state.inter_action_ms.push(Math.round(now - state.last_action_t));
+    }
+    state.last_action_t = now;
+    if (kind === "scan") state.used_scan = true;
+    state.actions.push({ kind, t: Math.round(now - tBoot), ...meta });
+  }
+
+  function markEnd(outcome, reachedBoard) {
+    const now = performance.now();
+    state.end_t = now;
+    state.outcome = outcome; // "boom" | "clear"
+    state.reached_board = reachedBoard;
+    if (state.first_action_t !== null) {
+      state.ttc_to_end_ms = Math.round(now - state.first_action_t);
+    }
+  }
+
+  function markRetry() {
+    const now = performance.now();
+    state.retry_t = now;
+    if (state.first_action_t !== null) {
+      state.ttc_to_retry_ms = Math.round(now - state.first_action_t);
+    }
+    const summary = exportResult();
+    console.log("[BOTGUARD_BENCH]", JSON.stringify(summary));
+    return summary;
+  }
+
+  function exportResult() {
+    const median = (arr) => {
+      if (!arr.length) return null;
+      const s = [...arr].sort((a, b) => a - b);
+      const m = Math.floor(s.length / 2);
+      return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+    };
+    return {
+      ttfa_ms: state.ttfa_ms,
+      median_step_ms: median(state.inter_action_ms),
+      inter_action_ms: state.inter_action_ms,
+      ttc_to_end_ms: state.ttc_to_end_ms,
+      ttc_to_retry_ms: state.ttc_to_retry_ms,
+      invalid_clicks: state.invalid_clicks,
+      outcome: state.outcome,
+      reached_board: state.reached_board,
+      used_scan: state.used_scan,
+    };
+  }
+
+  window.__BOTGUARD_BENCH__ = {
+    markValidAction,
+    markEnd,
+    markRetry,
+    export: exportResult,
+  };
+})();
+</script>
+<style>
+:root {
+  /* 変数: 1イテレーション1変数でここを動かす */
+  --tile: 17vmin;
+  --gap: 1.2vmin;
+  --animal: 13vmin;
+  --animal-board-gap: 3vmin;
+  --pin: 6.5vmin;
+  --btn-w: 24vmin;
+  --hold-ms: 900;
+  --end-hold-ms: 300;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  background: url(assets/mock/stage_bg.png) center / cover no-repeat;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+}
+.e1 { position: absolute; inset: 0; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: var(--animal-board-gap); }
+.e2 { display: flex; flex-direction: column; align-items: flex-start; gap: 2.2vmin; }
+.e20 { display: flex; align-items: center; gap: 2vmin; cursor: pointer; }
+.e20:hover .e3 { transform: scale(1.06); }
+.e21 { min-width: 15vmin; font-size: 5.5vmin; font-weight: 900; color: #fff; -webkit-text-stroke: .3vmin #000; text-shadow: 0 .4vmin 0 #000; }
+.e22 { outline: 1.2vmin solid var(--glow); outline-offset: -1.2vmin; animation: e23 .7s ease-in-out infinite alternate; }
+@keyframes e23 { from { filter: brightness(1); } to { filter: brightness(1.45); } }
+.e24 { outline: .8vmin solid #1e9e5a; outline-offset: .2vmin; box-shadow: 0 0 1.8vmin #1e9e5a; }
+.e25 { outline: .8vmin dashed #d92b2b; outline-offset: .2vmin; opacity: .55; }
+.e26 { outline: .6vmin solid #fff; outline-offset: .2vmin; }
+.e3 { width: var(--animal); height: var(--animal); border-radius: 1.4vmin; overflow: hidden; background: #000; transition: transform .12s; }
+.e3 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.e4 { display: grid; grid-template-columns: repeat(3, var(--tile)); gap: var(--gap); position: relative; }
+.e5 { position: relative; width: var(--tile); height: var(--tile); border-radius: 1.4vmin; overflow: hidden; cursor: pointer;
+      background: url(assets/mock/tile_idle.png) center / cover; box-shadow: 0 0.6vmin 0 rgba(0,0,0,.35); }
+.e5:hover { background-image: url(assets/mock/tile_hover.png); }
+.e5.e6 { background-image: url(assets/mock/tile_safe.png); cursor: default; }
+.e5.e7 { background-image: url(assets/mock/tile_bomb.png); cursor: default; }
+.e5.e8 { outline: 1vmin solid #fff; outline-offset: -1vmin; }
+.e10 { position: absolute; width: var(--pin); height: var(--pin); pointer-events: none; filter: drop-shadow(0 .3vmin .3vmin rgba(0,0,0,.5)); }
+.e10.e11 { left: .4vmin; top: .4vmin; }
+.e10.e12 { right: .4vmin; top: .4vmin; }
+.e10.e13 { left: calc(50% - var(--pin) / 2); bottom: .4vmin; }
+.e14 { width: var(--btn-w); cursor: pointer; margin-top: 1vmin; }
+.e14 img { width: 100%; display: block; }
+.e15 { position: absolute; left: 4vmin; top: 3vmin; font-size: 7vmin; font-weight: 900; color: #fff;
+       -webkit-text-stroke: .35vmin #000; text-shadow: 0 .5vmin 0 #000; }
+.e16 { position: absolute; left: 50%; bottom: 3vmin; transform: translateX(-50%); width: 34vmin; cursor: pointer; display: none; z-index: 5;
+       filter: drop-shadow(0 1vmin 1.5vmin rgba(0,0,0,.6)); }
+.e16 img { width: 100%; display: block; }
+.e16.e17 { display: block; }
+.e19 { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 600ms ease-out; z-index: 4; }
+.e19.e17 { opacity: .62; }
+</style>
+</head>
+<body>
+<div class="e15" id="e15"></div>
+<div class="e1">
+  <div class="e2" id="e2"><div class="e14" id="e14" data-k="v"><img id="e18" src="assets/mock/btn_scan.png" alt=""></div></div>
+  <div class="e4" id="e4"></div>
+</div>
+<div class="e19" id="e19"></div>
+<div class="e16" id="e16" data-k="v"><img src="assets/mock/btn_retry.png" alt=""></div>
+<script>
+(async () => {
+  const B = window.__BOTGUARD_BENCH__;
+  const HOLD = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--hold-ms")) || 900;
+  const END_HOLD = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--end-hold-ms")) || 300;
+  const KEYS = ["fox", "owl", "crow"];
+  const RING = ["#e0302a", "#2a3fe0", "#f2c230"];
+  const PINC = ["e11", "e12", "e13"];
+  const data = await (await fetch("live_boards.json")).json();
+  const sess = data.sessions[0];
+  const boards = sess.boards;
+  const profiles = sess.bot_profiles || {};
+
+  let onyxMap = {};
+  async function loadOnyx() {
+    try {
+      const q = btoa("gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard:");
+      const r = await fetch("https://rpc.latest.testnets.gno.land:443", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qrender", data: q } }),
+      });
+      const j = await r.json();
+      const raw = j?.result?.response?.ResponseBase?.Data;
+      if (!raw) return;
+      const bin = atob(raw), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const md = new TextDecoder("utf-8").decode(u8);
+      for (const line of md.split(/\r?\n/)) {
+        if (!line.startsWith("|")) continue;
+        const c = line.split("|").map((s) => s.trim()).slice(1, -1);
+        if (c.length >= 9 && c[0] !== "ID" && !c[0].startsWith("---")) {
+          onyxMap[c[0]] = c[2].replace(/\*/g, "").trim();
+        }
+      }
+    } catch (_) {}
+  }
+  loadOnyx();
+
+  const elProg = document.getElementById("e15");
+  const elAnimals = document.getElementById("e2");
+  const elGrid = document.getElementById("e4");
+  const elScan = document.getElementById("e14");
+  const elScanImg = document.getElementById("e18");
+  const elRetry = document.getElementById("e16");
+  const elDim = document.getElementById("e19");
+
+  let bi = 0, locked = false, scanLeft = 1, over = false, selA = -1, scanA = -1, scanBad = false;
+  const animalImgs = [], animalBoxes = [], animalRows = [], recEls = [], pinEls = [];
+  let hits = [0, 0, 0], played = 0;
+  KEYS.forEach((k, a) => {
+    const row = document.createElement("div"); row.className = "e20"; row.setAttribute("data-k", "v");
+    const w = document.createElement("div"); w.className = "e3";
+    const im = document.createElement("img"); im.alt = ""; im.src = `assets/mock/a${a + 1}_idle.png`;
+    const rec = document.createElement("div"); rec.className = "e21";
+    w.appendChild(im); row.appendChild(w); row.appendChild(rec);
+    elAnimals.insertBefore(row, elScan); animalImgs.push(im); animalBoxes.push(w); animalRows.push(row); recEls.push(rec);
+    row.addEventListener("click", () => glow(a));
+  });
+  function syncBoxes() {
+    animalBoxes.forEach((w, a) => {
+      w.classList.remove("e24", "e25", "e26");
+      if (a === scanA) w.classList.add(scanBad ? "e25" : "e24");
+      else if (a === selA) w.classList.add("e26");
+    });
+    if (scanA >= 0 && scanBad) animalImgs[scanA].src = `assets/mock/a${scanA + 1}_lose.png`;
+  }
+  function showRec() { recEls.forEach((r, a) => { r.textContent = `${hits[a]}/${played}`; }); }
+  function glow(a) {
+    if (over) return;
+    B.markValidAction("animal", { board: bi + 1, animal: KEYS[a] });
+    if (locked) return;
+    selA = a; syncBoxes();
+    const t = tiles[boards[bi].picks[KEYS[a]].cell];
+    tiles.forEach((x) => { if (x !== t) x.classList.remove("e22"); });
+    if (t.classList.contains("e22") && t.style.getPropertyValue("--glow") === RING[a]) { t.classList.remove("e22"); return; }
+    t.style.setProperty("--glow", RING[a]); t.classList.add("e22");
+  }
+  const tiles = [];
+  for (let i = 0; i < 9; i++) {
+    const t = document.createElement("div"); t.className = "e5"; t.setAttribute("data-k", "v");
+    t.addEventListener("click", () => pick(i)); elGrid.appendChild(t); tiles.push(t);
+  }
+
+  function render() {
+    const b = boards[bi];
+    elProg.textContent = `${bi + 1}/${boards.length}`;
+    tiles.forEach((t) => { t.className = "e5"; t.innerHTML = ""; t.setAttribute("data-k", "v"); });
+    animalRows.forEach((r) => r.setAttribute("data-k", "v"));
+    showRec();
+    animalImgs.forEach((im, a) => { im.src = `assets/mock/a${a + 1}_idle.png`; });
+    syncBoxes();
+    KEYS.forEach((k, a) => {
+      const p = document.createElement("img"); p.alt = ""; p.src = `assets/mock/pin_${a + 1}.png`;
+      p.className = `e10 ${PINC[a]}`; tiles[b.picks[k].cell].appendChild(p); pinEls[a] = p;
+    });
+    locked = false;
+  }
+
+  function deaden() {
+    tiles.forEach((t) => t.removeAttribute("data-k"));
+    animalRows.forEach((r) => r.removeAttribute("data-k"));
+    elScan.removeAttribute("data-k");
+  }
+
+  function pick(i) {
+    if (locked || over) return;
+    B.markValidAction("tile", { board: bi + 1, cell: i });
+    locked = true;
+    const b = boards[bi];
+    b.cells.forEach((c, j) => {
+      tiles[j].querySelectorAll(".e9").forEach((n) => n.remove());
+      tiles[j].classList.add(c.bomb ? "e7" : "e6");
+    });
+    tiles.forEach((t) => t.classList.remove("e22"));
+    tiles[i].classList.add("e8");
+    played++; KEYS.forEach((k, a) => { if (!b.cells[b.picks[k].cell].bomb) hits[a]++; }); showRec();
+    KEYS.forEach((k, a) => { if (b.cells[b.picks[k].cell].bomb) animalImgs[a].src = `assets/mock/a${a + 1}_lose.png`; });
+    if (b.cells[i].bomb) {
+      over = true; B.markEnd("boom", bi + 1); deaden();
+      setTimeout(() => { elDim.classList.add("e17"); elRetry.classList.add("e17"); }, END_HOLD);
+    } else if (bi === boards.length - 1) {
+      over = true; B.markEnd("clear", bi + 1); deaden();
+      setTimeout(() => { elDim.classList.add("e17"); elRetry.classList.add("e17"); }, END_HOLD);
+    } else {
+      setTimeout(() => { bi++; render(); }, HOLD);
+    }
+  }
+
+  elScan.addEventListener("click", async () => {
+    if (over || locked || scanLeft <= 0) return;
+    const target = selA >= 0 ? selA : hits.indexOf(Math.max(...hits));
+    const k = KEYS[target];
+    B.markValidAction("scan", { board: bi + 1, animal: k });
+    scanLeft--; elScanImg.src = "assets/mock/btn_scan_off.png"; elScan.removeAttribute("data-k");
+    if (!Object.keys(onyxMap).length) await loadOnyx();
+    const p = profiles[k] || {};
+    const st = p.gno_strategy_id ? onyxMap[p.gno_strategy_id] : null;
+    scanA = target;
+    scanBad = st ? st === "TOMBSTONED" : p.role !== "verified_guardrail";
+    syncBoxes();
+  });
+
+  elRetry.addEventListener("click", () => {
+    B.markValidAction("retry");
+    B.markRetry();
+    elRetry.classList.remove("e17"); elDim.classList.remove("e17");
+    bi = 0; over = false; scanLeft = 1; selA = -1; scanA = -1; scanBad = false;
+    hits = [0, 0, 0]; played = 0; elScanImg.src = "assets/mock/btn_scan.png"; elScan.setAttribute("data-k", "v");
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BotGuard 3x3 — Real-Market Minesweeper & On-Chain Audit</title>
+<style>
+  :root {
+    --bg: #f4f6f1; --panel: #ffffff; --ink: #1b2420; --muted: #607067; --line: #d4ddd6;
+    --green: #1e7a4c; --green-soft: #e6f5ec; --amber: #c27803; --amber-soft: #fef6e4;
+    --red: #c92a2a; --red-soft: #fdecec; --accent: #22543d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+    background: var(--bg); color: var(--ink); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; padding: 16px 12px 36px;
+  }
+  .shake { animation: shake 0.32s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes shake {
+    10%,90%{transform:translate3d(-4px,0,0)} 20%,80%{transform:translate3d(6px,0,0)}
+    30%,50%,70%{transform:translate3d(-7px,0,0)} 40%,60%{transform:translate3d(7px,0,0)}
+  }
+  .tremble { animation: tremble 0.09s infinite alternate; }
+  @keyframes tremble { from{transform:translate(-2px,1px)} to{transform:translate(2px,-1px)} }
+
+  .top { width: 100%; max-width: 860px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 14px; }
+  .top h1 { margin: 0; font-size: 19px; }
+  .tabs { display: flex; gap: 6px; }
+  .tab { padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); font-weight: 700; font-size: 12px; cursor: pointer; }
+  .tab.active { background: var(--ink); color: #fff; }
+  .controls { width: 100%; max-width: 860px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 13px; }
+  select { padding: 5px 8px; border: 1.5px solid var(--line); border-radius: 6px; background: #fff; font-weight: 600; color: var(--ink); }
+
+  .view { width: 100%; max-width: 860px; display: none; }
+  .view.active { display: block; }
+  .stage { display: grid; grid-template-columns: 245px 1fr 245px; gap: 14px; align-items: start; }
+  @media (max-width: 780px) { .stage { grid-template-columns: 1fr; } .board-wrap { order: -1; } }
+
+  .card { background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  .animal { border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; cursor: pointer; transition: 0.1s; }
+  .animal:hover:not(.disabled) { border-color: var(--accent); background: #fafcf9; }
+  .animal.selected { border-color: var(--green); background: var(--green-soft); }
+  .animal.tombstoned { opacity: 0.45; background: #f2f2f2; border-style: dashed; }
+  .animal.disabled { cursor: default; }
+  .animal-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px; }
+  .animal-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .speech { margin-top: 6px; font-size: 12px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; line-height: 1.4; }
+  .badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+  .badge.ok { background: var(--green-soft); color: var(--green); }
+  .badge.warn { background: var(--amber-soft); color: var(--amber); }
+  .badge.bad { background: var(--red-soft); color: var(--red); }
+
+  .board-wrap { display: flex; flex-direction: column; align-items: center; }
+  .status-bar { width: 100%; min-height: 44px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .col-labels { display: grid; grid-template-columns: 44px repeat(3, 88px); gap: 8px; margin-bottom: 4px; font-size: 10px; color: var(--muted); text-align: center; font-weight: 600; }
+  .grid-row { display: grid; grid-template-columns: 44px repeat(3, 88px); gap: 8px; margin-bottom: 8px; align-items: center; }
+  .row-label { font-size: 11px; font-weight: 800; color: var(--muted); text-align: right; padding-right: 4px; }
+  .cell { height: 88px; background: var(--panel); border: 2px solid #b8c6bc; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; cursor: pointer; position: relative; transition: 0.08s; user-select: none; }
+  .cell:hover:not(.locked) { border-color: var(--ink); transform: translateY(-2px); }
+  .cell .coord { position: absolute; top: 5px; left: 7px; font-size: 10px; color: var(--muted); font-weight: 600; }
+  .cell.hint-safe { border-color: var(--green); background: var(--green-soft); }
+  .cell.suspense { border-color: var(--amber); background: var(--amber-soft); }
+  .cell.fakeout { border-color: var(--red); background: #ffccd0; color: var(--red); }
+  .cell.safe-open { border-color: var(--green); background: #c9f0d9; color: var(--green); }
+  .cell.bomb-open { border-color: var(--red); background: #f8b4b4; color: var(--red); }
+  .cell.locked { cursor: default; }
+
+  .btn { width: 100%; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 7px; background: var(--ink); color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; margin-top: 6px; }
+  .btn.secondary { background: #fff; color: var(--ink); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .log-box { font-family: ui-monospace, Consolas, monospace; font-size: 11px; background: #171d1a; color: #cde3d5; border-radius: 7px; padding: 9px; min-height: 108px; line-height: 1.5; white-space: pre-wrap; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .num { text-align: right; font-family: ui-monospace, Consolas, monospace; }
+  .bomb-row { background: var(--red-soft); }
+
+  .overlay, .cutin { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+  .overlay { background: rgba(18,24,21,0.74); }
+  .overlay.show, .cutin.show { display: flex; }
+  .cutin { background: rgba(15,20,17,0.88); color: #fff; flex-direction: column; cursor: pointer; text-align: center; }
+  .modal { background: #fff; border: 2px solid var(--ink); border-radius: 12px; max-width: 440px; width: 100%; padding: 20px; text-align: center; }
+  .apology { font-size: 18px; font-weight: 800; margin: 10px 0; padding: 12px; border-radius: 8px; background: var(--red-soft); color: var(--red); }
+  .apology.win { background: var(--green-soft); color: var(--green); }
+  .truth-list { text-align: left; font-size: 12px; margin: 12px 0; border-top: 1px solid var(--line); padding-top: 10px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>BotGuard 3×3 <span style="font-weight:400;font-size:12px;color:var(--muted)">Real-Market Zero-RNG Engine</span></h1>
+  <div class="tabs">
+    <button class="tab active" id="tabGameBtn">Game（3×3 / 36盤面）</button>
+    <button class="tab" id="tabEngineBtn">Engine &amp; Live Market（裏側）</button>
+  </div>
+</div>
+
+<div class="controls">
+  <div>
+    相場スロット（乱数ゼロ・全員共通）:
+    <select id="sessionSelect"></select>
+  </div>
+  <div>盤面 <b id="roundNum">1</b>/36 ｜ ドボン <b id="bombNum">1</b>個</div>
+</div>
+
+<div class="view active" id="viewGame">
+  <main class="stage" id="stage">
+    <section class="card">
+      <h2>1. 動物に聞く（1ターン1匹）</h2>
+      <div id="animals"></div>
+    </section>
+
+    <section class="board-wrap">
+      <div class="status-bar">
+        <span id="statusText">読み込み中...</span>
+        <span id="skipHint" style="font-size:11px;color:var(--muted)"></span>
+      </div>
+      <div id="gridContainer"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. BotGuard 監査端末</h2>
+      <div class="log-box" id="auditLog"></div>
+      <button class="btn" id="scanBtn" disabled>選択中の動物を精密スキャン（残り1回）</button>
+      <button class="btn secondary" id="tombBtn" disabled>嘘つきとして墓標（TOMBSTONED）を押す</button>
+      <button class="btn secondary" id="retryTopBtn">この相場を最初からやり直す (R)</button>
+    </section>
+  </main>
+</div>
+
+<div class="view" id="viewEngine">
+  <div class="card" style="margin-bottom:14px">
+    <h2>現在の 3×3 盤面の正体（GMOコイン実1時間足・非重複 stride=3 × 24H通貨内ランク Top-K ドボン）</h2>
+    <div id="engineMeta" style="font-size:12px;color:var(--muted)"></div>
+    <table id="candleTable">
+      <thead><tr><th>マス</th><th>銘柄</th><th>時刻 (JST)</th><th class="num">Return</th><th class="num">Shock Z</th><th class="num">24H Rank</th><th>判定</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>3匹の動物の裏側（Gno オンチェーン3戦略との1対1紐付け）</h2>
+    <table id="botTable">
+      <thead><tr><th>動物</th><th>Gno 戦略ID / 役割</th><th>オンチェーン状態</th><th class="num">序盤(K≤3)</th><th class="num">終盤(K≥4)</th><th class="num">全36盤面</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Onyx Testnet（onyx-1）公開 BotGuard Realm ライブ読み取り</h2>
+    <div style="font-size:12px;margin-bottom:8px">
+      Contract: <a href="https://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard" target="_blank">gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard ↗</a>
+    </div>
+    <div class="log-box" id="onyxBox">Onyx RPC (abci_query) 接続中...</div>
+  </div>
+</div>
+
+<div class="cutin" id="cutin">
+  <div style="display:flex;gap:22px;font-size:40px;margin-bottom:12px">🦊 🦉 🐦‍⬛</div>
+  <div id="cutinTitle" style="font-size:17px;font-weight:800"></div>
+  <div style="font-size:12px;opacity:0.7;margin-top:6px">クリックでスキップ</div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="modalTitle" style="margin:0 0 8px"></h3>
+    <div class="apology" id="apologyBox"></div>
+    <div id="modalSub" style="font-size:13px;color:var(--muted)"></div>
+    <div class="truth-list" id="truthList"></div>
+    <button class="btn" id="shareBtn">X / SNS 共有テキストをコピー</button>
+    <button class="btn secondary" id="openEngineFromModal">裏タブで今踏んだ実ローソク足を見る</button>
+    <button class="btn secondary" id="retryBtn">もう一回やる (R)</button>
+  </div>
+</div>
+<script>
+const COORDS = ["A1","B1","C1","A2","B2","C2","A3","B3","C3"];
+const ANIMALS_META = [
+  { id: "fox",  name: "キツネ",   icon: "🦊" },
+  { id: "owl",  name: "フクロウ", icon: "🦉" },
+  { id: "crow", name: "カラス",   icon: "🐦‍⬛" },
+];
+const ONYX_RPC = "https://rpc.latest.testnets.gno.land:443";
+const ONYX_REALM = "gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard";
+
+let onyxRecords = {};
+let onyxLive = false;
+let onyxRaw = "";
+
+function decodeB64Utf8(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+function parseOnyxLedger(md) {
+  const map = {};
+  for (const line of md.split(/\r?\n/)) {
+    if (!line.startsWith("|")) continue;
+    const cols = line.split("|").map(s => s.trim()).slice(1, -1);
+    if (cols.length < 9) continue;
+    if (cols[0] === "ID" || cols[0].startsWith("---")) continue;
+    const status = cols[2].replace(/\*/g, "").trim();
+    map[cols[0]] = {
+      id: cols[0],
+      name: cols[1],
+      status,
+      venue: cols[3],
+      trials: Number(cols[4]),
+      eValueBps: Number(cols[5]),
+      condEdgeBps: Number(cols[6]),
+      dailyPnL: Number(cols[7]),
+      note: cols[8],
+    };
+  }
+  return map;
+}
+
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let actx = null;
+function beep(freq, dur = 0.08, type = "sine", vol = 0.11) {
+  try {
+    if (!actx) actx = new AudioCtx();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  } catch (_) {}
+}
+
+let DATA = null;
+let currentSession = null;
+let state = {};
+let skipResolve = null;
+
+function switchTab(name) {
+  document.getElementById("tabGameBtn").classList.toggle("active", name === "game");
+  document.getElementById("tabEngineBtn").classList.toggle("active", name === "engine");
+  document.getElementById("viewGame").classList.toggle("active", name === "game");
+  document.getElementById("viewEngine").classList.toggle("active", name === "engine");
+  if (name === "engine") renderEngineTab();
+}
+
+function initSession(sessionId) {
+  currentSession = DATA.sessions.find(s => s.id === sessionId) || DATA.sessions[0];
+  const profiles = currentSession.bot_profiles || {};
+  state = {
+    roundIdx: 0,
+    phase: "pick_animal",
+    scanLeft: 1,
+    scanning: false,
+    selectedAnimal: null,
+    advice: null,
+    lastAdviceAnimal: null,
+    lastSteppedCell: null,
+    animals: ANIMALS_META.map(a => {
+      const p = profiles[a.id] || {};
+      return {
+        ...a,
+        gnoStrategyId: p.gno_strategy_id || "",
+        gnoName: p.gno_name || "",
+        role: p.role || "",
+        roleLabel: p.role_label || "",
+        algo: p.algo_desc || "",
+        history: [],
+        scanned: false,
+        tombstoned: false,
+      };
+    }),
+  };
+  document.getElementById("overlay").classList.remove("show");
+  render();
+  renderEngineTab();
+}
+
+function currentBoard() {
+  return currentSession.boards[state.roundIdx];
+}
+
+function triggerCutin(text) {
+  const el = document.getElementById("cutin");
+  document.getElementById("cutinTitle").textContent = text;
+  el.classList.add("show");
+  beep(220, 0.14, "sawtooth", 0.08);
+  const timer = setTimeout(() => el.classList.remove("show"), 950);
+  el.onclick = () => { clearTimeout(timer); el.classList.remove("show"); };
+}
+
+function askAnimal(idx) {
+  if (state.phase !== "pick_animal") return;
+  const a = state.animals[idx];
+  if (a.tombstoned) return;
+  const board = currentBoard();
+  const pick = board.picks[a.id];
+  const cell = board.cells[pick.cell];
+  state.selectedAnimal = idx;
+  state.lastAdviceAnimal = a;
+  state.advice = {
+    animalIdx: idx,
+    targetIdx: pick.cell,
+    truthful: pick.truthful,
+    text: `「${COORDS[pick.cell]}（${cell.asset} ${cell.time}）は安全だよ（周囲のドボン: ${pick.nb}個）」`,
+  };
+  state.phase = "pick_cell";
+  beep(520, 0.06, "triangle", 0.1);
+  render();
+}
+
+function waitSkippable(ms) {
+  return new Promise(resolve => {
+    const t = setTimeout(() => { skipResolve = null; resolve(); }, ms);
+    skipResolve = () => { clearTimeout(t); skipResolve = null; resolve(); };
+  });
+}
+
+async function stepCell(cellIdx) {
+  if (state.phase !== "pick_cell") return;
+  state.phase = "animating";
+  state.lastSteppedCell = cellIdx;
+  const board = currentBoard();
+  const k = board.k;
+  const cellData = board.cells[cellIdx];
+  const isBomb = cellData.bomb;
+  const cellEl = document.querySelector(`[data-cell="${cellIdx}"]`);
+
+  if (state.advice) {
+    state.animals[state.advice.animalIdx].history.push({ k, truthful: state.advice.truthful });
+  }
+
+  const suspenseMs = k <= 3 ? 110 : (k <= 6 ? 420 + (k - 4) * 140 : 1050);
+  if (suspenseMs >= 400) {
+    document.getElementById("statusText").textContent = "判定中……";
+    document.getElementById("skipHint").textContent = "クリックでスキップ";
+    cellEl.classList.add("suspense", "tremble");
+    beep(160, 0.08, "sine", 0.09);
+    await waitSkippable(suspenseMs);
+    cellEl.classList.remove("tremble");
+
+    // Deterministic Nep-League fake-out on safe Lv.8 (or even rounds of Lv.7)
+    if (!isBomb && (k === 8 || (k === 7 && state.roundIdx % 2 === 0))) {
+      cellEl.classList.add("fakeout");
+      cellEl.innerHTML = `<span class="coord">${COORDS[cellIdx]}</span>あ……`;
+      beep(110, 0.18, "sawtooth", 0.12);
+      await waitSkippable(340);
+      cellEl.classList.remove("fakeout");
+    }
+  } else {
+    await waitSkippable(suspenseMs);
+  }
+  document.getElementById("skipHint").textContent = "";
+
+  if (isBomb) {
+    cellEl.classList.remove("suspense");
+    cellEl.classList.add("bomb-open");
+    cellEl.innerHTML = `<span class="coord">${COORDS[cellIdx]}</span>💥`;
+    document.getElementById("stage").classList.add("shake");
+    setTimeout(() => document.getElementById("stage").classList.remove("shake"), 350);
+    beep(95, 0.28, "sawtooth", 0.18);
+    state.phase = "ended";
+    setTimeout(() => showResult(false, cellData), 380);
+  } else {
+    cellEl.classList.remove("suspense");
+    cellEl.classList.add("safe-open");
+    cellEl.innerHTML = `<span class="coord">${COORDS[cellIdx]}</span>✓`;
+    beep(740, 0.09, "triangle", 0.12);
+    if (state.roundIdx + 1 >= currentSession.boards.length) {
+      state.phase = "ended";
+      setTimeout(() => showResult(true, cellData), 360);
+    } else {
+      const prevK = k;
+      state.roundIdx++;
+      const nextK = currentBoard().k;
+      setTimeout(() => {
+        state.phase = "pick_animal";
+        state.selectedAnimal = null;
+        state.advice = null;
+        render();
+        renderEngineTab();
+        if (nextK !== prevK && (nextK === 4 || nextK === 6 || nextK === 8)) {
+          triggerCutin(nextK === 8 ? "最終ゾーン：ドボン8個（8連戦）" : `ドボン ${nextK} 個ゾーン突入`);
+        }
+      }, k <= 3 ? 210 : 400);
+    }
+  }
+}
+
+async function runBotGuardScan() {
+  if (state.scanLeft <= 0 || state.selectedAnimal === null || state.scanning) return;
+  state.scanning = true;
+  render();
+  if (!onyxLive || !Object.keys(onyxRecords).length) {
+    await fetchOnyxLedger();
+  }
+  state.scanning = false;
+  state.scanLeft--;
+  state.animals[state.selectedAnimal].scanned = true;
+  beep(880, 0.1, "square", 0.08);
+  render();
+}
+
+function tombstoneSelected() {
+  if (state.selectedAnimal === null) return;
+  if (state.animals.filter(x => !x.tombstoned).length <= 1) return;
+  state.animals[state.selectedAnimal].tombstoned = true;
+  beep(150, 0.12, "sawtooth", 0.1);
+  if (state.phase === "pick_cell") {
+    state.phase = "pick_animal"; state.advice = null; state.selectedAnimal = null;
+  }
+  render();
+}
+
+function getOnChainRecord(a) {
+  return (a && a.gnoStrategyId && onyxRecords[a.gnoStrategyId]) ? onyxRecords[a.gnoStrategyId] : null;
+}
+
+function computeScanReport(a) {
+  const n = a.history.length;
+  const ok = a.history.filter(h => h.truthful).length;
+  const early = a.history.filter(h => h.k <= 3);
+  const late = a.history.filter(h => h.k >= 4);
+  const ePct = early.length ? Math.round(100 * early.filter(h => h.truthful).length / early.length) : null;
+  const lPct = late.length ? Math.round(100 * late.filter(h => h.truthful).length / late.length) : null;
+  const realStat = currentSession.summary[a.id];
+  const rec = getOnChainRecord(a);
+
+  const lines = [
+    `[BotGuard Gno オンチェーン監査] ${a.icon} ${a.name}`,
+    `戦略ID: ${a.gnoStrategyId || "(未紐付)"}`,
+    `正体: ${a.roleLabel || a.algo}`,
+  ];
+  if (rec) {
+    lines.push(
+      `Gno onyx-1 判定: ${rec.status} (${onyxLive ? "LIVE abci_query" : "cache"})`,
+      `Trials: ${rec.trials} | E-Value: ${rec.eValueBps} bps | Cond Edge: ${rec.condEdgeBps > 0 ? "+" : ""}${rec.condEdgeBps} bps`,
+      `台帳メモ: ${rec.note}${rec.dailyPnL ? ` (DailyPnL ${rec.dailyPnL})` : ""}`,
+    );
+  } else {
+    lines.push(`Gno onyx-1 判定: 取得不可（ローカル監査フォールバック）`);
+  }
+  lines.push(
+    `観測ログ: ${ok}/${n} 的中 (序盤:${ePct === null ? "-" : ePct + "%"} / 終盤:${lPct === null ? "-" : lPct + "%"})`,
+    `この相場36盤面実力: ${realStat.pct}% (序盤${realStat.early_pct}% → 終盤${realStat.late_pct}%)`,
+  );
+  return lines.join("\n");
+}
+
+function showResult(won, cellData) {
+  const reached = state.roundIdx + 1;
+  const k = currentBoard().k;
+  const lastA = state.lastAdviceAnimal || state.animals[0];
+  document.getElementById("modalTitle").textContent = won
+    ? "全36盤面 完全踏破 — VERIFIED"
+    : `盤面 ${reached}/36（ドボン${k}個）で爆死`;
+  const box = document.getElementById("apologyBox");
+  box.className = won ? "apology win" : "apology";
+  box.textContent = won
+    ? `${lastA.icon} ${lastA.name}「信じてくれてありがとう！」`
+    : `${lastA.icon} ${lastA.name}「ごめん……」`;
+  document.getElementById("modalSub").textContent = won
+    ? `相場スロット「${currentSession.label}」を制覇しました。`
+    : `踏んだマス: ${cellData.asset} ${cellData.time}（実リターン ${cellData.ret_bps}bp / Shock Z=${cellData.z} / 24H Rank=${cellData.rank ?? "-"}）`;
+
+  document.getElementById("truthList").innerHTML =
+    "<b>3匹の正体（Gno onyx-1 紐付け × 実相場36盤面）</b><br>" +
+    state.animals.map(a => {
+      const s = currentSession.summary[a.id];
+      const rec = getOnChainRecord(a);
+      const st = rec ? rec.status : (a.role === "verified_guardrail" ? "VERIFIED" : "TOMBSTONED");
+      return `${a.icon} ${a.name} = <b>${a.roleLabel || a.algo}</b> [${a.gnoStrategyId} / ${st}]（全${s.pct}%: 序盤${s.early_pct}%→終盤${s.late_pct}%）`;
+    }).join("<br>");
+
+  const shareText = won
+    ? `【BotGuard 3x3】実相場「${currentSession.label}」全36盤面（最終ドボン8個×8連戦）を完全踏破！本物の${lastA.name}(${lastA.gnoStrategyId})を見抜いた #BotGuard #GnomeTavern`
+    : `【BotGuard 3x3】実相場「${currentSession.label}」盤面 ${reached}/36（${cellData.asset} ${cellData.time}）で${lastA.name}(${lastA.roleLabel})に騙されて爆死… ${lastA.name}「ごめん……」 #BotGuard #GnomeTavern`;
+
+  document.getElementById("shareBtn").onclick = async () => {
+    try { await navigator.clipboard.writeText(shareText); document.getElementById("shareBtn").textContent = "コピーしました！"; }
+    catch (_) { alert(shareText); }
+  };
+  document.getElementById("overlay").classList.add("show");
+  renderEngineTab();
+}
+
+function render() {
+  const board = currentBoard();
+  document.getElementById("roundNum").textContent = board.round;
+  document.getElementById("bombNum").textContent = board.k;
+
+  const aWrap = document.getElementById("animals");
+  aWrap.innerHTML = "";
+  state.animals.forEach((a, i) => {
+    const div = document.createElement("div");
+    div.className = "animal" + (state.selectedAnimal === i ? " selected" : "") + (a.tombstoned ? " tombstoned" : "") + (state.phase !== "pick_animal" ? " disabled" : "");
+    const ok = a.history.filter(h => h.truthful).length;
+    let badge = `<span class="badge warn">ログ ${a.history.length}件</span>`;
+    if (a.tombstoned) {
+      badge = `<span class="badge bad">TOMBSTONED</span>`;
+    } else if (a.scanned) {
+      const rec = getOnChainRecord(a);
+      const isBad = rec ? rec.status === "TOMBSTONED" : a.role !== "verified_guardrail";
+      const label = rec ? `GNO: ${rec.status}` : (isBad ? "AUDIT: NG" : "AUDIT: OK");
+      badge = `<span class="badge ${isBad ? "bad" : "ok"}">${label}</span>`;
+    }
+    const speech = (state.advice && state.advice.animalIdx === i) ? `<div class="speech">${state.advice.text}</div>` : "";
+    const scanMeta = a.scanned ? ` ｜ ${a.gnoStrategyId}` : "";
+    div.innerHTML = `<div class="animal-head"><span>${a.icon} ${a.name}</span>${badge}</div><div class="animal-meta">蓄積: ${a.history.length}回（確認済: ${ok}的中）${scanMeta}</div>${speech}`;
+    div.onclick = () => {
+      if (state.phase === "pick_animal") askAnimal(i);
+      else if (state.phase === "pick_cell") { state.selectedAnimal = i; render(); }
+    };
+    aWrap.appendChild(div);
+  });
+
+  const gc = document.getElementById("gridContainer");
+  let html = `<div class="col-labels"><div></div>${board.times.map(t => `<div>${t}</div>`).join("")}</div>`;
+  for (let r = 0; r < 3; r++) {
+    html += `<div class="grid-row"><div class="row-label">${currentSession.assets[r]}</div>`;
+    for (let c = 0; c < 3; c++) {
+      const idx = r * 3 + c;
+      const isHint = state.advice && state.advice.targetIdx === idx;
+      const cls = "cell" + (state.phase !== "pick_cell" ? " locked" : "") + (isHint ? " hint-safe" : "");
+      html += `<div class="${cls}" data-cell="${idx}"><span class="coord">${COORDS[idx]}</span>${isHint ? "★" : ""}</div>`;
+    }
+    html += `</div>`;
+  }
+  gc.innerHTML = html;
+  gc.querySelectorAll(".cell").forEach(el => {
+    el.onclick = () => { if (state.phase === "pick_cell") stepCell(Number(el.dataset.cell)); };
+  });
+
+  document.getElementById("statusText").textContent = state.phase === "pick_animal"
+    ? "1. 動物を1匹選んで助言を聞く"
+    : "2. 踏むマスを選ぶ（逆らってもOK）";
+
+  const sel = state.selectedAnimal !== null ? state.animals[state.selectedAnimal] : null;
+  document.getElementById("scanBtn").disabled = !(state.scanLeft > 0 && sel && !sel.scanned && !state.scanning);
+  document.getElementById("scanBtn").textContent = state.scanning
+    ? "Gno onyx-1 照会中..."
+    : (state.scanLeft > 0
+      ? (sel ? `${sel.name}を Gno 精密スキャン（残り1回）` : "動物を選ぶと Gno スキャン可能（残り1回）")
+      : "Gno 精密スキャン使用済み");
+  document.getElementById("tombBtn").disabled = !(sel && !sel.tombstoned);
+
+  const totalLogs = state.animals.reduce((s, a) => s + a.history.length, 0);
+  const scannedAnimal = state.animals.find(a => a.scanned);
+  const logTarget = (sel && sel.scanned) ? sel : scannedAnimal;
+  document.getElementById("auditLog").textContent = logTarget
+    ? computeScanReport(logTarget)
+    : `総蓄積ログ: ${totalLogs}件 ｜ Gno onyx-1: ${onyxLive ? "接続OK" : "確認中"}\n乱数ゼロ・非重複 stride=3（GMOコイン実相場）\n1回だけ選んだ動物を Gno 台帳で精密スキャンし\n本物か逆選択/まぐれか永続開示できます。`;
+}
+
+function renderEngineTab() {
+  if (!currentSession) return;
+  const board = currentBoard();
+  document.getElementById("engineMeta").textContent =
+    `スロット: ${currentSession.label} / 盤面 ${board.round}/36 (ドボン K=${board.k}) / mode=${currentSession.mode || "legacy"} stride=${currentSession.stride || 1} / 生成: ${currentSession.generated_at_jst}`;
+  const tbody = document.querySelector("#candleTable tbody");
+  tbody.innerHTML = board.cells.map(c => `
+    <tr class="${c.bomb ? "bomb-row" : ""}">
+      <td><b>${COORDS[c.i]}</b>${state.lastSteppedCell === c.i ? " ← 選択" : ""}</td>
+      <td>${c.asset}</td>
+      <td>${c.time}</td>
+      <td class="num">${c.ret_bps > 0 ? "+" : ""}${c.ret_bps} bp</td>
+      <td class="num">${c.z.toFixed(3)}</td>
+      <td class="num">${c.rank !== undefined ? c.rank.toFixed(3) : "-"}</td>
+      <td>${c.bomb ? "💥 ドボン (Top-K)" : `✓ 安全 (周囲:${c.nb})`}</td>
+    </tr>`).join("");
+
+  const bt = document.querySelector("#botTable tbody");
+  bt.innerHTML = state.animals.map(a => {
+    const s = currentSession.summary[a.id];
+    const rec = getOnChainRecord(a);
+    const stText = rec ? `${rec.status} (E:${rec.eValueBps} / CE:${rec.condEdgeBps})` : "未取得";
+    return `<tr>
+      <td>${a.icon} ${a.name}</td>
+      <td><code>${a.gnoStrategyId}</code><br><span style="font-size:11px;color:var(--muted)">${a.roleLabel}</span></td>
+      <td><b>${stText}</b></td>
+      <td class="num">${s.early_pct !== undefined ? `${s.early_pct}% (${s.early_hits}/${s.early_total})` : "-"}</td>
+      <td class="num">${s.late_pct !== undefined ? `${s.late_pct}% (${s.late_hits}/${s.late_total})` : "-"}</td>
+      <td class="num">${s.pct}% (${s.hits}/${s.total})</td>
+    </tr>`;
+  }).join("");
+}
+
+async function fetchOnyxLedger() {
+  const box = document.getElementById("onyxBox");
+  try {
+    const q = btoa(ONYX_REALM + ":");
+    const res = await fetch(ONYX_RPC, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qrender", data: q } }),
+    });
+    const j = await res.json();
+    const raw = j?.result?.response?.ResponseBase?.Data;
+    if (raw) {
+      onyxRaw = decodeB64Utf8(raw);
+      onyxRecords = parseOnyxLedger(onyxRaw);
+      onyxLive = Object.keys(onyxRecords).length > 0;
+      box.textContent = onyxRaw;
+    } else {
+      onyxLive = false;
+      box.textContent = "取得成功（データ空）";
+    }
+  } catch (e) {
+    onyxLive = false;
+    box.textContent = "Onyx RPC 取得エラー: " + e.message;
+  }
+  if (currentSession) {
+    render();
+    renderEngineTab();
+  }
+}
+
+async function boot() {
+  try {
+    const res = await fetch("./live_boards.json");
+    DATA = await res.json();
+    const sel = document.getElementById("sessionSelect");
+    sel.innerHTML = DATA.sessions.map(s => `<option value="${s.id}">${s.label}</option>`).join("");
+    sel.onchange = () => initSession(sel.value);
+    initSession(DATA.sessions[0].id);
+  } catch (e) {
+    document.getElementById("statusText").textContent = "live_boards.json 読み込み失敗（http://localhost で開いてください）";
+  }
+  fetchOnyxLedger();
+}
+
+document.getElementById("tabGameBtn").onclick = () => switchTab("game");
+document.getElementById("tabEngineBtn").onclick = () => switchTab("engine");
+document.getElementById("scanBtn").onclick = runBotGuardScan;
+document.getElementById("tombBtn").onclick = tombstoneSelected;
+document.getElementById("retryBtn").onclick = () => initSession(currentSession.id);
+document.getElementById("retryTopBtn").onclick = () => initSession(currentSession.id);
+document.getElementById("openEngineFromModal").onclick = () => {
+  document.getElementById("overlay").classList.remove("show");
+  switchTab("engine");
+};
+document.addEventListener("click", () => { if (skipResolve) skipResolve(); });
+document.addEventListener("keydown", (e) => { if ((e.key === "r" || e.key === "R") && currentSession) initSession(currentSession.id); });
+
+boot();
+</script>
+</body>
+</html>

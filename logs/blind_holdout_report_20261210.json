@@ -1,0 +1,138 @@
+{
+  "notional_jpy": 30000.0,
+  "directional_blind_holdout": [
+    {
+      "strategy_id": "gmo-btc-sma-01",
+      "is_bars": 476,
+      "blind_bars": 477,
+      "in_sample_passed": false,
+      "in_sample_reason": "negative_fill_conditioned_edge",
+      "blind_unfiltered": {
+        "trades": 454,
+        "net_pnl_jpy": -10041.7,
+        "net_roi_pct": -33.47,
+        "max_dd_jpy": 14718.2,
+        "halted_at_bar": null,
+        "status": "COMPLETED"
+      },
+      "blind_drift_halt_only": {
+        "trades": 56,
+        "net_pnl_jpy": -2271.7,
+        "net_roi_pct": -7.57,
+        "max_dd_jpy": 4342.4,
+        "halted_at_bar": 55,
+        "status": "HALTED_MID_RUN"
+      },
+      "blind_full_botguard": {
+        "trades": 0,
+        "net_pnl_jpy": 0.0,
+        "net_roi_pct": 0.0,
+        "max_dd_jpy": 0.0,
+        "halted_at_bar": 0,
+        "status": "BLOCKED_BY_PRE_GATE"
+      }
+    },
+    {
+      "strategy_id": "gmo-btc-mr-01",
+      "is_bars": 476,
+      "blind_bars": 477,
+      "in_sample_passed": false,
+      "in_sample_reason": "negative_fill_conditioned_edge",
+      "blind_unfiltered": {
+        "trades": 207,
+        "net_pnl_jpy": -14023.9,
+        "net_roi_pct": -46.75,
+        "max_dd_jpy": 15220.9,
+        "halted_at_bar": null,
+        "status": "COMPLETED"
+      },
+      "blind_drift_halt_only": {
+        "trades": 78,
+        "net_pnl_jpy": -1455.9,
+        "net_roi_pct": -4.85,
+        "max_dd_jpy": 2965.4,
+        "halted_at_bar": 249,
+        "status": "HALTED_MID_RUN"
+      },
+      "blind_full_botguard": {
+        "trades": 0,
+        "net_pnl_jpy": 0.0,
+        "net_roi_pct": 0.0,
+        "max_dd_jpy": 0.0,
+        "halted_at_bar": 0,
+        "status": "BLOCKED_BY_PRE_GATE"
+      }
+    },
+    {
+      "strategy_id": "bb-eth-bo-01",
+      "is_bars": 480,
+      "blind_bars": 480,
+      "in_sample_passed": false,
+      "in_sample_reason": "negative_fill_conditioned_edge",
+      "blind_unfiltered": {
+        "trades": 105,
+        "net_pnl_jpy": -6936.1,
+        "net_roi_pct": -23.12,
+        "max_dd_jpy": 7781.0,
+        "halted_at_bar": null,
+        "status": "COMPLETED"
+      },
+      "blind_drift_halt_only": {
+        "trades": 24,
+        "net_pnl_jpy": -3152.8,
+        "net_roi_pct": -10.51,
+        "max_dd_jpy": 3246.5,
+        "halted_at_bar": 106,
+        "status": "HALTED_MID_RUN"
+      },
+      "blind_full_botguard": {
+        "trades": 0,
+        "net_pnl_jpy": 0.0,
+        "net_roi_pct": 0.0,
+        "max_dd_jpy": 0.0,
+        "halted_at_bar": 0,
+        "status": "BLOCKED_BY_PRE_GATE"
+      }
+    }
+  ],
+  "cross_exchange_1h_blind_holdout": {
+    "BTC": {
+      "aligned_total_bars": 950,
+      "unfiltered_17bp": {
+        "blind_bars": 475,
+        "trades": 26,
+        "blocked_traps": 0,
+        "net_pnl_jpy": 32.5,
+        "net_roi_pct": 0.11,
+        "max_dd_jpy": 1014.6
+      },
+      "guarded_gt22bp": {
+        "blind_bars": 475,
+        "trades": 23,
+        "blocked_traps": 0,
+        "net_pnl_jpy": 78.3,
+        "net_roi_pct": 0.26,
+        "max_dd_jpy": 1014.6
+      }
+    },
+    "ETH": {
+      "aligned_total_bars": 944,
+      "unfiltered_17bp": {
+        "blind_bars": 472,
+        "trades": 19,
+        "blocked_traps": 0,
+        "net_pnl_jpy": -225.2,
+        "net_roi_pct": -0.75,
+        "max_dd_jpy": 315.9
+      },
+      "guarded_gt22bp": {
+        "blind_bars": 472,
+        "trades": 10,
+        "blocked_traps": 0,
+        "net_pnl_jpy": -172.6,
+        "net_roi_pct": -0.58,
+        "max_dd_jpy": 209.4
+      }
+    }
+  }
+}

@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BotGuard 3x3 — Forest Trust Prototype</title>
+<style>
+  :root {
+    --bg: #f4f6f1;
+    --panel: #ffffff;
+    --ink: #1b2420;
+    --muted: #607067;
+    --line: #d4ddd6;
+    --green: #1e7a4c;
+    --green-soft: #e6f5ec;
+    --amber: #c27803;
+    --amber-soft: #fef6e4;
+    --red: #c92a2a;
+    --red-soft: #fdecec;
+    --accent: #22543d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 14px 36px;
+  }
+  .shake { animation: shake 0.32s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes shake {
+    10%, 90% { transform: translate3d(-4px, 0, 0); }
+    20%, 80% { transform: translate3d(6px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-7px, 0, 0); }
+    40%, 60% { transform: translate3d(7px, 0, 0); }
+  }
+  .tremble { animation: tremble 0.09s infinite alternate; }
+  @keyframes tremble {
+    from { transform: translate(-2px, 1px); }
+    to { transform: translate(2px, -1px); }
+  }
+  header {
+    width: 100%;
+    max-width: 820px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+  }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: 0.03em; }
+  .progress { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .progress b { color: var(--ink); font-size: 16px; }
+  .stage {
+    width: 100%;
+    max-width: 820px;
+    display: grid;
+    grid-template-columns: 240px 1fr 240px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 780px) {
+    .stage { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .animal {
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s, transform 0.08s;
+    position: relative;
+  }
+  .animal:hover:not(.disabled) { border-color: var(--accent); background: #fafcf9; }
+  .animal.selected { border-color: var(--green); background: var(--green-soft); }
+  .animal.tombstoned { opacity: 0.45; background: #f2f2f2; border-style: dashed; }
+  .animal.disabled { cursor: default; }
+  .animal-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px; }
+  .animal-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .speech {
+    margin-top: 6px;
+    font-size: 12px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 7px;
+    line-height: 1.4;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .badge.ok { background: var(--green-soft); color: var(--green); }
+  .badge.warn { background: var(--amber-soft); color: var(--amber); }
+  .badge.bad { background: var(--red-soft); color: var(--red); }
+
+  .board-wrap { display: flex; flex-direction: column; align-items: center; }
+  .status-bar {
+    width: 100%;
+    min-height: 44px;
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 92px);
+    grid-template-rows: repeat(3, 92px);
+    gap: 10px;
+    user-select: none;
+  }
+  .cell {
+    background: var(--panel);
+    border: 2px solid #b8c6bc;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 18px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.08s, border-color 0.12s, background 0.12s;
+  }
+  .cell:hover:not(.locked) { border-color: var(--ink); transform: translateY(-2px); }
+  .cell .coord { position: absolute; top: 5px; left: 7px; font-size: 10px; color: var(--muted); font-weight: 600; }
+  .cell.hint-safe { border-color: var(--green); background: var(--green-soft); }
+  .cell.hint-bomb { border-color: var(--red); background: var(--red-soft); }
+  .cell.suspense { border-color: var(--amber); background: var(--amber-soft); }
+  .cell.fakeout { border-color: var(--red); background: #ffccd0; color: var(--red); }
+  .cell.safe-open { border-color: var(--green); background: #c9f0d9; color: var(--green); }
+  .cell.bomb-open { border-color: var(--red); background: #f8b4b4; color: var(--red); }
+  .cell.locked { cursor: default; }
+
+  .btn {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1.5px solid var(--ink);
+    border-radius: 7px;
+    background: var(--ink);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  .btn.secondary { background: #fff; color: var(--ink); }
+  .btn.danger { background: var(--red); border-color: var(--red); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .log-box {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    background: #171d1a;
+    color: #cde3d5;
+    border-radius: 7px;
+    padding: 9px;
+    min-height: 110px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 24, 21, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    max-width: 440px;
+    width: 100%;
+    padding: 20px;
+    text-align: center;
+  }
+  .modal h3 { margin: 0 0 8px; font-size: 20px; }
+  .apology {
+    font-size: 18px;
+    font-weight: 800;
+    margin: 10px 0;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--red-soft);
+    color: var(--red);
+  }
+  .apology.win { background: var(--green-soft); color: var(--green); }
+  .truth-list { text-align: left; font-size: 12px; margin: 12px 0; border-top: 1px solid var(--line); padding-top: 10px; }
+  .cutin {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 20, 17, 0.86);
+    color: #fff;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    cursor: pointer;
+  }
+  .cutin.show { display: flex; }
+  .cutin-row { display: flex; gap: 22px; font-size: 40px; margin-bottom: 12px; }
+  .cutin-text { font-size: 18px; font-weight: 800; letter-spacing: 0.08em; }
+  .cutin-sub { font-size: 12px; opacity: 0.7; margin-top: 6px; }
+  .chain-bar {
+    width: 100%;
+    max-width: 820px;
+    margin-top: 14px;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>BotGuard 3×3 <span style="font-weight:400;font-size:13px;color:var(--muted)">— 森の信用度監査モック</span></h1>
+  <div class="progress">盤面 <b id="roundNum">1</b>/29 ｜ 爆弾 <b id="bombNum">1</b>個</div>
+</header>
+
+<main class="stage" id="stage">
+  <section class="card">
+    <h2>1. 動物に聞く（1ターン1匹）</h2>
+    <div id="animals"></div>
+  </section>
+
+  <section class="board-wrap">
+    <div class="status-bar">
+      <span id="statusText">まず左から動物を1匹選んで聞いてください</span>
+      <span id="skipHint" style="font-size:11px;color:var(--muted)"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="card">
+    <h2>2. BotGuard 監査端末</h2>
+    <div class="log-box" id="auditLog">蓄積ログ: 0件
+※序盤はデータ不足のため
+スキャンしても精度が低いです。
+1プレイにつき1匹だけ精密監査できます。</div>
+    <button class="btn" id="scanBtn" disabled>選択中の動物を精密スキャン（残り1回）</button>
+    <button class="btn secondary" id="tombBtn" disabled>嘘つきとして墓標（TOMBSTONED）を押す</button>
+    <button class="btn secondary" id="retryTopBtn">最初からやり直す (R)</button>
+  </section>
+</main>
+
+<div class="chain-bar">
+  <span id="chainStatus">Onyx BotGuard Realm: 確認中...</span>
+  <a href="https://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard" target="_blank">onyx-1 公開監査台帳を開く ↗</a>
+</div>
+
+<div class="cutin" id="cutin">
+  <div class="cutin-row">🦊 🦉 🐦‍⬛</div>
+  <div class="cutin-text" id="cutinTitle"></div>
+  <div class="cutin-sub">クリックでスキップ</div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <div class="apology" id="apologyBox"></div>
+    <div id="modalSub" style="font-size:13px;color:var(--muted)"></div>
+    <div class="truth-list" id="truthList"></div>
+    <button class="btn" id="shareBtn">X / SNS 共有テキストをコピー</button>
+    <button class="btn secondary" id="retryBtn">もう一回やる (R)</button>
+  </div>
+</div>
+面 完全踏破 — VERIFIED";
+    box.className = "apology win";
+    box.textContent = `${lastA.icon} ${lastA.name}「信じてくれてありがとう！」`;
+    sub.textContent = "全29盤面（最終：爆弾8個）を突破しました。";
+  } else {
+    title.textContent = `盤面 ${reached}/29（爆弾${bCount}個）で爆死`;
+    box.className = "apology";
+    box.textContent = `${lastA.icon} ${lastA.name}「ごめん……」`;
+    sub.textContent = `最後に聞いた ${lastA.name} の正体は「${lastA.role.label}」でした。`;
+  }
+
+  truth.innerHTML = "<b>今回の3匹の正体（答え合わせ）</b><br>" + state.animals.map(a => {
+    const ok = a.history.filter(h => h.truthful).length;
+    return `${a.icon} ${a.name}: <b>${a.role.label}</b>（記録 ${ok}/${a.history.length}）`;
+  }).join("<br>");
+
+  const shareText = won
+    ? `【BotGuard 3x3】全29盤面（最終・爆弾8個）を完全踏破！本物の${lastA.name}を見抜いた #BotGuard #GnomeTavern`
+    : `【BotGuard 3x3】盤面 ${reached}/29（爆弾${bCount}個）で${lastA.name}に騙されて爆死… ${lastA.name}「ごめん……」 #BotGuard #GnomeTavern`;
+
+  document.getElementById("shareBtn").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      document.getElementById("shareBtn").textContent = "コピーしました！";
+      setTimeout(() => document.getElementById("shareBtn").textContent = "X / SNS 共有テキストをコピー", 1400);
+    } catch (_) { alert(shareText); }
+  };
+  overlay.classList.add("show");
+}
+
+function render() {
+  const bCount = SCHEDULE[state.roundIdx];
+  document.getElementById("roundNum").textContent = state.roundIdx + 1;
+  document.getElementById("bombNum").textContent = bCount;
+
+  // Animals
+  const aWrap = document.getElementById("animals");
+  aWrap.innerHTML = "";
+  state.animals.forEach((a, i) => {
+    const div = document.createElement("div");
+    div.className = "animal" +
+      (state.selectedAnimal === i ? " selected" : "") +
+      (a.tombstoned ? " tombstoned" : "") +
+      (state.phase !== "pick_animal" ? " disabled" : "");
+    const ok = a.history.filter(h => h.truthful).length;
+    const badge = a.tombstoned
+      ? `<span class="badge bad">TOMBSTONED</span>`
+      : (a.scanned ? `<span class="badge ok">SCANNED</span>` : `<span class="badge warn">ログ ${a.history.length}件</span>`);
+    const speech = (state.advice && state.advice.animalIdx === i)
+      ? `<div class="speech">${state.advice.text}</div>` : "";
+    div.innerHTML = `
+      <div class="animal-head"><span>${a.icon} ${a.name}</span>${badge}</div>
+      <div class="animal-meta">これまでの蓄積: ${a.history.length}回（直近確認済: ${ok}的中）</div>
+      ${speech}
+    `;
+    div.onclick = () => {
+      if (state.phase === "pick_animal") askAnimal(i);
+      else if (state.phase === "pick_cell") { state.selectedAnimal = i; render(); }
+    };
+    aWrap.appendChild(div);
+  });
+
+  // Grid
+  const gWrap = document.getElementById("grid");
+  gWrap.innerHTML = "";
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement("div");
+    cell.dataset.cell = i;
+    const isHint = state.advice && state.advice.targetIdx === i;
+    cell.className = "cell" +
+      (state.phase !== "pick_cell" ? " locked" : "") +
+      (isHint ? " hint-safe" : "");
+    cell.innerHTML = `<span class="coord">${COORDS[i]}</span>${isHint ? "★" : ""}`;
+    cell.onclick = () => { if (state.phase === "pick_cell") stepCell(i); };
+    gWrap.appendChild(cell);
+  }
+
+  // Status & BotGuard panel
+  const st = document.getElementById("statusText");
+  if (state.phase === "pick_animal") st.textContent = "1. 左から動物を1匹選んで助言を聞いてください";
+  else if (state.phase === "pick_cell") st.textContent = "2. 踏むマスを選んでください（助言に逆らってもOK）";
+
+  const sel = state.selectedAnimal !== null ? state.animals[state.selectedAnimal] : null;
+  const scanBtn = document.getElementById("scanBtn");
+  const tombBtn = document.getElementById("tombBtn");
+  const totalLogs = state.animals.reduce((s, a) => s + a.history.length, 0);
+
+  scanBtn.disabled = !(state.scanLeft > 0 && sel && !sel.scanned);
+  scanBtn.textContent = state.scanLeft > 0
+    ? (sel ? `${sel.name}を精密スキャン（残り1回）` : "動物を選ぶとスキャン可能（残り1回）")
+    : "精密スキャン使用済み";
+  tombBtn.disabled = !(sel && !sel.tombstoned);
+
+  const logEl = document.getElementById("auditLog");
+  if (sel && sel.scanned) {
+    logEl.textContent = computeScanReport(sel);
+  } else {
+    logEl.textContent = `総蓄積ログ: ${totalLogs}件\n` +
+      (totalLogs < 4
+        ? "※序盤はデータ不足です。\n中盤以降に1匹だけスキャンすると\n逆選択（裏切り）を見抜けます。"
+        : "十分なログが溜まっています。\n怪しい1匹を精密スキャンできます。");
+  }
+}
+
+// Live read from Onyx BotGuard Realm
+async function checkOnyxLedger() {
+  try {
+    const q = btoa("gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard:");
+    const res = await fetch("https://rpc.latest.testnets.gno.land:443", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qrender", data: q } }),
+    });
+    const j = await res.json();
+    const raw = j?.result?.response?.ResponseBase?.Data;
+    const text = raw ? atob(raw) : "";
+    const rows = (text.match(/TOMBSTONED|HALTED|VERIFIED/g) || []).length;
+    document.getElementById("chainStatus").textContent = `Onyx BotGuard Realm 接続OK（記録済みステータス: ${rows}件）`;
+  } catch (_) {
+    document.getElementById("chainStatus").textContent = "Onyx BotGuard Realm: ローカル試作モード";
+  }
+}
+
+document.getElementById("scanBtn").onclick = runBotGuardScan;
+document.getElementById("tombBtn").onclick = tombstoneSelected;
+document.getElementById("retryBtn").onclick = initGame;
+document.getElementById("retryTopBtn").onclick = initGame;
+document.addEventListener("click", () => { if (skipResolve) skipResolve(); });
+document.addEventListener("keydown", (e) => { if (e.key === "r" || e.key === "R") initGame(); });
+
+initGame();
+checkOnyxLedger();
+</script>
+</body>
+</html>
