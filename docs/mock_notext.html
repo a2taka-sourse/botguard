@@ -121,9 +121,10 @@ body {
 }
 .e1 { position: absolute; inset: 0; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: var(--animal-board-gap); }
 .e2 { display: flex; flex-direction: column; align-items: flex-start; gap: 2.2vmin; }
-.e20 { display: flex; align-items: center; gap: 2vmin; cursor: pointer; }
-.e20:hover .e3 { transform: scale(1.06); }
-.e21 { min-width: 15vmin; font-size: 5.5vmin; font-weight: 900; color: #fff; -webkit-text-stroke: .3vmin #000; text-shadow: 0 .4vmin 0 #000; }
+.e20 { display: flex; align-items: center; gap: 1.6vmin; padding: .85vmin 1.6vmin .85vmin .85vmin; border-radius: 2.2vmin; background: rgba(255, 253, 245, 0.94); border: .32vmin solid rgba(45, 76, 28, 0.34); box-shadow: 0 .55vmin 1.3vmin rgba(0, 0, 0, 0.22); cursor: pointer; transition: transform .14s ease, box-shadow .14s ease; }
+.e20:hover { transform: translateY(-.2vmin); box-shadow: 0 .85vmin 1.6vmin rgba(0, 0, 0, 0.28); }
+.e20:hover .e3 { transform: scale(1.04); }
+.e21 { min-width: 12vmin; font-size: 4.5vmin; font-weight: 900; font-variant-numeric: tabular-nums; color: #1f2d1b; }
 .e22 { outline: 1.2vmin solid var(--glow); outline-offset: -1.2vmin; animation: e23 .7s ease-in-out infinite alternate; }
 @keyframes e23 { from { filter: brightness(1); } to { filter: brightness(1.45); } }
 .e24 { outline: .8vmin solid #1e9e5a; outline-offset: .2vmin; box-shadow: 0 0 1.8vmin #1e9e5a; }
@@ -139,14 +140,14 @@ body {
 .e54 img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
 .e54:hover { transform: scale(1.06); }
 .e55 { font-size: 14px; font-weight: 800; color: #556; background: none; border: 0; cursor: pointer; padding: 4px 12px; }
-.e3 { width: var(--animal); height: var(--animal); border-radius: 1.8vmin; overflow: hidden; background: rgba(255,255,255,.92); border: .45vmin solid var(--ring, #222); transition: transform .12s; padding: .4vmin; }
-.e3 img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.e3 { width: var(--animal); height: var(--animal); border-radius: 1.6vmin; overflow: hidden; background: #f7f4e9; border: .45vmin solid var(--ring, #222); box-shadow: inset 0 0 .9vmin rgba(60, 50, 28, 0.16); transition: transform .12s; padding: .45vmin; flex: none; }
+.e3 img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 .25vmin .3vmin rgba(30, 40, 20, 0.22)); }
 .e4 { display: grid; grid-template-columns: repeat(3, var(--tile)); gap: var(--gap); position: relative; }
 .e5 { position: relative; width: var(--tile); height: var(--tile); border-radius: 1.4vmin; overflow: hidden; cursor: pointer;
       background: url(assets/mock/tile_idle.png) center / cover; box-shadow: 0 0.6vmin 0 rgba(0,0,0,.35); }
 .e5:hover { background-image: url(assets/mock/tile_hover.png); }
-.e5.e6 { background-image: url(assets/mock/tile_safe.png); cursor: default; }
-.e5.e7 { background-image: url(assets/mock/tile_bomb.png); cursor: default; }
+.e5.e6 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='10' fill='%23eef8df'/%3E%3Crect x='5' y='5' width='90' height='90' rx='8' fill='none' stroke='%239ad16b' stroke-width='3'/%3E%3Cellipse cx='50' cy='76' rx='22' ry='6' fill='%23cde8a7'/%3E%3Cpath d='M50 75 V46' stroke='%235d4026' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M50 52 C32 51 24 38 27 25 C40 25 50 34 50 52 Z' fill='%235cb838' stroke='%232e6319' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M50 55 C67 53 75 41 73 29 C60 29 50 38 50 55 Z' fill='%2385d64f' stroke='%232e6319' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M48 49 C39 42 35 36 33 31' stroke='%23d8f7b8' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3Cpath d='M52 51 C60 45 64 39 67 35' stroke='%23e8fbd4' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"); cursor: default; }
+.e5.e7 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='10' fill='%23331e2c'/%3E%3Crect x='4' y='4' width='92' height='92' rx='8' fill='none' stroke='%23784664' stroke-width='2.5'/%3E%3Cg stroke='%23f2e8dc' stroke-width='2.2' fill='none' stroke-linecap='round'%3E%3Cline x1='50' y1='8' x2='50' y2='92'/%3E%3Cline x1='8' y1='50' x2='92' y2='50'/%3E%3Cline x1='16' y1='16' x2='84' y2='84'/%3E%3Cline x1='84' y1='16' x2='16' y2='84'/%3E%3Cpath d='M50 37 Q58 42 63 50 Q58 58 50 63 Q42 58 37 50 Q42 42 50 37 Z' stroke-width='2'/%3E%3Cpath d='M50 24 Q67 33 76 50 Q67 67 50 76 Q33 67 24 50 Q33 33 50 24 Z' stroke-width='2'/%3E%3Cpath d='M50 13 Q76 24 87 50 Q76 76 50 87 Q24 76 13 50 Q24 24 50 13 Z' stroke-width='1.7' opacity='0.78'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='7.5' fill='%23b83244' stroke='%2321101b' stroke-width='2.4'/%3E%3Ccircle cx='48' cy='48' r='2' fill='%23ffdbe0'/%3E%3C/svg%3E"); cursor: default; }
 .e5.e8 { outline: 1vmin solid #fff; outline-offset: -1vmin; }
 .e10 { position: absolute; width: var(--pin); height: var(--pin); pointer-events: none; border-radius: 50%; background: rgba(255,255,255,.94); border: .45vmin solid var(--ring, #222); padding: .2vmin; object-fit: contain; filter: drop-shadow(0 .3vmin .3vmin rgba(0,0,0,.45)); }
 .e10.e11 { left: .4vmin; top: .4vmin; }
@@ -157,7 +158,8 @@ body {
 .e58 { display: none; }
 .e20.e90 { cursor: default; }
 .e20.e90 .e3 { filter: grayscale(1); opacity: .45; }
-.e20.e90 .e21 { color: #bbb; }
+.e20.e90 { background: rgba(235, 237, 232, 0.85); }
+.e20.e90 .e21 { color: #667066; }
 .e88 { display: block; font-size: 4vmin; margin-top: .4vmin; }
 .e89 { font-size: 14px; font-weight: 700; color: #a33; }
 .e2 { position: relative; }
@@ -258,16 +260,26 @@ body[data-lay="C"] { --panel-x: 11vmin; }
 /* 3-slide text-only onboarding */
 .e30 { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none; align-items: center; justify-content: center; z-index: 20; padding: 4vmin; }
 .e30.e17 { display: flex; }
-.e31 { width: 100%; max-width: 520px; background: #fff; border: 3px solid #1b2420; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
-.e32 { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 800; color: #556; }
-.e33 { overflow: hidden; border-radius: 12px; background: #f4f6f1; }
+.e31 { width: 100%; max-width: 540px; background: #fffdf7; border: 3px solid #2b4a1f; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 20px 48px rgba(0, 0, 0, 0.35); }
+.e32 { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 800; color: #465743; }
+.e33 { overflow: hidden; border-radius: 14px; background: #f5f2e6; border: 1.5px solid #dfd8c0; }
+.ob-vis { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 12px; }
+.ob-grid { display: grid; grid-template-columns: repeat(3, 38px); gap: 5px; padding: 6px; border-radius: 10px; background: #46a80e; }
+.ob-cell { width: 38px; height: 38px; border-radius: 7px; background: #fed74c; display: flex; align-items: center; justify-content: center; }
+.ob-tok { width: 31px; height: 31px; border-radius: 50%; border: 2.5px solid var(--ring, #222); background: #c2f0c8; padding: 2px; object-fit: contain; }
+.ob-demo { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; }
+.ob-tile { position: relative; width: 66px; height: 66px; border-radius: 11px; border: 2px solid; background-size: cover; background-position: center; }
+.ob-tile.safe { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='10' fill='%23eef8df'/%3E%3Crect x='5' y='5' width='90' height='90' rx='8' fill='none' stroke='%239ad16b' stroke-width='3'/%3E%3Cellipse cx='50' cy='76' rx='22' ry='6' fill='%23cde8a7'/%3E%3Cpath d='M50 75 V46' stroke='%235d4026' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M50 52 C32 51 24 38 27 25 C40 25 50 34 50 52 Z' fill='%235cb838' stroke='%232e6319' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M50 55 C67 53 75 41 73 29 C60 29 50 38 50 55 Z' fill='%2385d64f' stroke='%232e6319' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M48 49 C39 42 35 36 33 31' stroke='%23d8f7b8' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3Cpath d='M52 51 C60 45 64 39 67 35' stroke='%23e8fbd4' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"); border-color: #4ba82e; }
+.ob-tile.trap { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='10' fill='%23331e2c'/%3E%3Crect x='4' y='4' width='92' height='92' rx='8' fill='none' stroke='%23784664' stroke-width='2.5'/%3E%3Cg stroke='%23f2e8dc' stroke-width='2.2' fill='none' stroke-linecap='round'%3E%3Cline x1='50' y1='8' x2='50' y2='92'/%3E%3Cline x1='8' y1='50' x2='92' y2='50'/%3E%3Cline x1='16' y1='16' x2='84' y2='84'/%3E%3Cline x1='84' y1='16' x2='16' y2='84'/%3E%3Cpath d='M50 37 Q58 42 63 50 Q58 58 50 63 Q42 58 37 50 Q42 42 50 37 Z' stroke-width='2'/%3E%3Cpath d='M50 24 Q67 33 76 50 Q67 67 50 76 Q33 67 24 50 Q33 33 50 24 Z' stroke-width='2'/%3E%3Cpath d='M50 13 Q76 24 87 50 Q76 76 50 87 Q24 76 13 50 Q24 24 50 13 Z' stroke-width='1.7' opacity='0.78'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='7.5' fill='%23b83244' stroke='%2321101b' stroke-width='2.4'/%3E%3Ccircle cx='48' cy='48' r='2' fill='%23ffdbe0'/%3E%3C/svg%3E"); border-color: #6e3552; }
+.ob-tile img { position: absolute; right: -8px; bottom: -8px; width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid #e0302a; padding: 2px; object-fit: contain; }
+.ob-copy { max-width: 44ch; }
 .e34 { display: flex; transition: transform .26s cubic-bezier(.22,.9,.32,1); }
 .e98 { display: flex; flex-direction: column; gap: 12px; text-align: left; font-size: 15px; width: 100%; }
 .e99 { display: flex; align-items: center; gap: 12px; }
 .e9a { display: flex; flex-direction: column; gap: 3px; flex: none; }
 .e9b { display: block; width: 92px; padding: 1px 0; border-radius: 10px; text-align: center; font-size: 12px; font-weight: 900; color: #fff; -webkit-text-stroke: .6px rgba(0,0,0,.6); paint-order: stroke fill; }
 .e9c { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #1b2420; background: #fff; display: flex; align-items: center; justify-content: center; color: #1b2420; margin: 0 29px; }
-.e35 { flex: 0 0 100%; min-height: 130px; padding: 28px 20px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 18px; font-weight: 800; line-height: 1.6; color: #1b2420; }
+.e35 { flex: 0 0 100%; min-height: 190px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 17px; font-weight: 800; line-height: 1.6; color: #1f2d1b; }
 .e36 { display: flex; justify-content: center; gap: 8px; }
 .e37 { width: 10px; height: 10px; border-radius: 99px; border: 0; background: #cfd6d1; cursor: pointer; transition: width .2s, background .2s; }
 .e37.e17 { width: 26px; background: #1b2420; }
@@ -275,6 +287,58 @@ body[data-lay="C"] { --panel-x: 11vmin; }
 .e39 { padding: 11px 16px; border: 2px solid #1b2420; border-radius: 10px; font-size: 14px; font-weight: 800; cursor: pointer; background: #1b2420; color: #fff; }
 .e39.e40 { background: #fff; color: #1b2420; }
 .e39:disabled { opacity: .35; cursor: default; }
+
+.e8a-box { border-top: 1px solid #d4ddd6; padding-top: 10px; font-size: 13px; color: #304032; display: flex; flex-direction: column; gap: 4px; }
+.e8a-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .02em; vertical-align: middle; }
+.e8a-standby { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+.e8a-typea { background: #fff8e1; color: #8d4e00; border: 1px solid #ffe082; }
+.e8a-typeb { background: #ffebee; color: #9a1b2a; border: 1px solid #ef9a9a; }
+
+@media (max-aspect-ratio: 1/1), (max-width: 768px) {
+  :root {
+    --tile: min(25.5vw, 13.8vh);
+    --gap: 1.8vw;
+    --animal: min(13.5vw, 7.6vh);
+    --animal-board-gap: 2.2vh;
+    --pin: min(9.2vw, 5.4vh);
+    --btn-w: min(52vw, 220px);
+    --ib: 40px;
+    --cb: 40px;
+  }
+  .e1 {
+    flex-direction: column-reverse;
+    justify-content: center;
+    padding: 5.5vh 2.5vw 2vh;
+    gap: 2.2vh;
+  }
+  .e2 {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 1.6vw 2.2vw;
+    width: 100%;
+    max-width: 96vw;
+  }
+  .e20 {
+    padding: 1.2vw 2.2vw 1.2vw 1.2vw;
+    gap: 1.6vw;
+    border-radius: 3vw;
+  }
+  .e21 {
+    min-width: 10vw;
+    font-size: min(4.6vw, 20px);
+  }
+  .e14 {
+    height: 48px;
+  }
+  .e85, .e51, .e31 {
+    max-width: 92vw;
+    max-height: 88dvh;
+    overflow-y: auto;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -294,6 +358,11 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     <b>Gno.land オンチェーン監査台帳（Onyx Testnet）</b><br>
     ・3匹の戦略ID・E-Value監査・TOMBSTONED判定を <a href="https://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard" target="_blank" rel="noopener" style="color:#1e7a4c;font-weight:700">gno.land/r/.../botguard</a> からスキャン時に照会<br>
     ・盤面ハッシュ（改ざん防止コミット）：<code id="e8g">-</code>
+  </div>
+  <div class="e8a-box" id="e8a">
+    <div><b>出口監査・強制フロー判定（案A）</b> <span class="e8a-badge e8a-standby" id="e8a-badge">STANDBY</span></div>
+    <div id="e8a-metrics">隠れ相関(最大): - ／ 強制フロー: - ／ 判定理由: -</div>
+    <div style="font-size:12px;color:#556">平時は隠れ相関(&gt;0.70)・板厚を記録し、強制フロー重畳時のみ Type A（擬似破綻）vs. Type B（構造破綻）を二値判定</div>
   </div>
   <button class="e39" id="e86" data-k="v">閉じる</button>
 </div></div>
@@ -334,16 +403,16 @@ body[data-lay="C"] { --panel-x: 11vmin; }
   /* 実験用：この1行説明3枚を変えるだけで Sonnet の挙動・速度差を計測できる */
   const SLIDES = {
     ja: [
-      "3匹はそれぞれの戦略で、地雷のないマスを予想してくれる。どの子がどの戦略かは秘密",
-      "BotGuardで1匹の戦略を1回だけ調べられる。✗ が出た子は退場",
-      "盤面が進むほど地雷が増える。地雷（ドボン）は、その1時間に大きく値下がりしたマス。後半は運任せじゃない。考えていちばん安全なマスを選ぶ勝負",
-      "<div class=\"e98\"><div class=\"e99\"><span class=\"e9a\"><span class=\"e9b\" style=\"background:#2340ff\">BotGuard</span><span class=\"e9b\" style=\"background:#ffe100\">BotGuard</span><span class=\"e9b\" style=\"background:#ff1e1e\">BotGuard</span></span><span>地雷が増えるほど熱く光る。熱いほど判定が確か</span></div><div class=\"e99\"><span class=\"e9c\" style=\"font:italic 900 20px Georgia,serif\">i</span><span>動物たちの戦略</span></div><div class=\"e99\"><span class=\"e9c\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><line x1=\"5\" y1=\"3\" x2=\"5\" y2=\"21\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"3\" y=\"7\" width=\"4\" height=\"9\" fill=\"#ef5350\" stroke=\"#1b2420\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"20\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"10\" y=\"5\" width=\"4\" height=\"7\" fill=\"#2fbf71\" stroke=\"#1b2420\"/><line x1=\"19\" y1=\"5\" x2=\"19\" y2=\"22\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"17\" y=\"9\" width=\"4\" height=\"10\" fill=\"#2fbf71\" stroke=\"#1b2420\"/></svg></span><span>マスの値動き</span></div></div>",
+      `<div class="ob-vis"><div class="ob-grid"><div class="ob-cell"><img class="ob-tok" style="--ring:#e0302a" src="assets/animals/bear_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#2a3fe0" src="assets/animals/elephant_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#f2c230" src="assets/animals/rabbit_confident.webp" alt=""></div><div class="ob-cell"></div></div></div><div class="ob-copy">3匹はそれぞれの戦略で、地雷のないマスを予想してくれる。どの子がどの戦略かは秘密</div>`,
+      `<div class="ob-copy">BotGuardで1匹の戦略を1回だけ調べられる。✗ が出た子は退場</div>`,
+      `<div class="ob-vis"><div class="ob-demo"><div class="ob-tile safe"><img src="assets/animals/bear_confident.webp" style="background:#9be7a5" alt=""></div><span style="color:#2b6b1c">安全（若葉）</span></div><div class="ob-demo"><div class="ob-tile trap"><img src="assets/animals/rabbit_sad.webp" style="background:#ff9a9a;border-color:#f2c230" alt=""></div><span style="color:#7d2136">地雷（蜘蛛の巣）</span></div></div><div class="ob-copy">盤面が進むほど地雷（蜘蛛の巣）が増える。地雷は、その1時間に大きく値下がりしたマス。後半は運任せじゃない。考えていちばん安全なマスを選ぶ勝負</div>`,
+      `<div class="e98"><div class="e99"><span class="e9a"><span class="e9b" style="background:#2340ff">BotGuard</span><span class="e9b" style="background:#ffe100">BotGuard</span><span class="e9b" style="background:#ff1e1e">BotGuard</span></span><span>地雷が増えるほど熱く光る。熱いほど判定が確か</span></div><div class="e99"><span class="e9c" style="font:italic 900 20px Georgia,serif">i</span><span>動物たちの戦略</span></div><div class="e99"><span class="e9c"><svg viewBox="0 0 24 24" width="22" height="22"><line x1="5" y1="3" x2="5" y2="21" stroke="#1b2420" stroke-width="1.6"/><rect x="3" y="7" width="4" height="9" fill="#ef5350" stroke="#1b2420"/><line x1="12" y1="2" x2="12" y2="20" stroke="#1b2420" stroke-width="1.6"/><rect x="10" y="5" width="4" height="7" fill="#2fbf71" stroke="#1b2420"/><line x1="19" y1="5" x2="19" y2="22" stroke="#1b2420" stroke-width="1.6"/><rect x="17" y="9" width="4" height="10" fill="#2fbf71" stroke="#1b2420"/></svg></span><span>マスの値動き</span></div></div>`,
     ],
     en: [
-      "Each animal uses its own strategy to predict a safe tile. Which animal has which strategy is a secret.",
-      "BotGuard scans one animal's strategy, once. An animal that gets a ✗ leaves the game.",
-      "Mines increase as you go. A mine is an hour where the price dropped sharply. Later boards aren't luck: reason out the safest tile.",
-      "<div class=\"e98\"><div class=\"e99\"><span class=\"e9a\"><span class=\"e9b\" style=\"background:#2340ff\">BotGuard</span><span class=\"e9b\" style=\"background:#ffe100\">BotGuard</span><span class=\"e9b\" style=\"background:#ff1e1e\">BotGuard</span></span><span>Glows hotter as mines increase. Hotter means more reliable.</span></div><div class=\"e99\"><span class=\"e9c\" style=\"font:italic 900 20px Georgia,serif\">i</span><span>The animals' strategies</span></div><div class=\"e99\"><span class=\"e9c\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><line x1=\"5\" y1=\"3\" x2=\"5\" y2=\"21\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"3\" y=\"7\" width=\"4\" height=\"9\" fill=\"#ef5350\" stroke=\"#1b2420\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"20\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"10\" y=\"5\" width=\"4\" height=\"7\" fill=\"#2fbf71\" stroke=\"#1b2420\"/><line x1=\"19\" y1=\"5\" x2=\"19\" y2=\"22\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"17\" y=\"9\" width=\"4\" height=\"10\" fill=\"#2fbf71\" stroke=\"#1b2420\"/></svg></span><span>Price moves behind the tiles</span></div></div>",
+      `<div class="ob-vis"><div class="ob-grid"><div class="ob-cell"><img class="ob-tok" style="--ring:#e0302a" src="assets/animals/bear_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#2a3fe0" src="assets/animals/elephant_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#f2c230" src="assets/animals/rabbit_confident.webp" alt=""></div><div class="ob-cell"></div></div></div><div class="ob-copy">Each animal uses its own strategy to predict a safe tile. Which animal has which strategy is a secret.</div>`,
+      `<div class="ob-copy">BotGuard scans one animal's strategy, once. An animal that gets a ✗ leaves the game.</div>`,
+      `<div class="ob-vis"><div class="ob-demo"><div class="ob-tile safe"><img src="assets/animals/bear_confident.webp" style="background:#9be7a5" alt=""></div><span style="color:#2b6b1c">Safe (Leaf)</span></div><div class="ob-demo"><div class="ob-tile trap"><img src="assets/animals/rabbit_sad.webp" style="background:#ff9a9a;border-color:#f2c230" alt=""></div><span style="color:#7d2136">Trap (Spiderweb)</span></div></div><div class="ob-copy">Spiderweb traps increase as you go. A trap is an hour where the price dropped sharply. Later boards aren't luck: reason out the safest tile.</div>`,
+      `<div class="e98"><div class="e99"><span class="e9a"><span class="e9b" style="background:#2340ff">BotGuard</span><span class="e9b" style="background:#ffe100">BotGuard</span><span class="e9b" style="background:#ff1e1e">BotGuard</span></span><span>Glows hotter as traps increase. Hotter means more reliable.</span></div><div class="e99"><span class="e9c" style="font:italic 900 20px Georgia,serif">i</span><span>The animals' strategies</span></div><div class="e99"><span class="e9c"><svg viewBox="0 0 24 24" width="22" height="22"><line x1="5" y1="3" x2="5" y2="21" stroke="#1b2420" stroke-width="1.6"/><rect x="3" y="7" width="4" height="9" fill="#ef5350" stroke="#1b2420"/><line x1="12" y1="2" x2="12" y2="20" stroke="#1b2420" stroke-width="1.6"/><rect x="10" y="5" width="4" height="7" fill="#2fbf71" stroke="#1b2420"/><line x1="19" y1="5" x2="19" y2="22" stroke="#1b2420" stroke-width="1.6"/><rect x="17" y="9" width="4" height="10" fill="#2fbf71" stroke="#1b2420"/></svg></span><span>Price moves behind the tiles</span></div></div>`,
     ],
   };
   const OB_KEY = "botguard_mock_onboard_v1";
@@ -405,24 +474,106 @@ body[data-lay="C"] { --panel-x: 11vmin; }
   }
 
   const apiUrl = new URLSearchParams(location.search).get("api");
-  async function fetchBoards() {
-    if (apiUrl) {
-      try {
-        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 5000);
-        const r = await fetch(apiUrl, { signal: ac.signal });
-        clearTimeout(to);
-        if (r.ok) return await r.json();
-      } catch (_) {}
-    }
-    return await (await fetch("live_boards.json")).json();
-  }
-  const data = await fetchBoards();
+  const data = await (await fetch("live_boards.json")).json();
   // 遊ぶたびに相場（盤面）をランダムに選ぶ。動物と戦略の組は全相場で固定。リトライでは前回と違う相場にする
   let sessIdx = Math.floor(Math.random() * data.sessions.length);
   let sess = data.sessions[sessIdx];
   let boards = sess.boards;
   let profiles = sess.bot_profiles || {};
   X.session = sess.id; X.sessions_played.push(sess.id);
+
+  function computeLocalExitAudit(targetSess) {
+    const byTime = {};
+    let forced = 0, maxZ = 0;
+    for (const b of (targetSess.boards || [])) {
+      for (const c of (b.cells || [])) {
+        if (c.time && c.asset) {
+          byTime[c.time] = byTime[c.time] || {};
+          byTime[c.time][c.asset] = Number(c.ret_bps || 0);
+        }
+        const z = Number(c.z || 0), ret = Number(c.ret_bps || 0);
+        if (z > maxZ) maxZ = z;
+        if (z >= 2.0 && ret <= -150) forced++;
+      }
+    }
+    const pearson = (xs, ys) => {
+      const n = Math.min(xs.length, ys.length);
+      if (n < 3) return 0;
+      const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+      let num = 0, dx = 0, dy = 0;
+      for (let i = 0; i < n; i++) {
+        const a = xs[i] - mx, b = ys[i] - my;
+        num += a * b; dx += a * a; dy += b * b;
+      }
+      return dx && dy ? Math.max(-1, Math.min(1, num / Math.sqrt(dx * dy))) : 0;
+    };
+    const assets = targetSess.assets || ["BTC", "ETH", "SOL"];
+    const times = Object.keys(byTime).sort();
+    let maxCorr = 0;
+    for (let i = 0; i < assets.length; i++) {
+      for (let j = i + 1; j < assets.length; j++) {
+        const xs = [], ys = [];
+        for (const t of times) {
+          if (assets[i] in byTime[t] && assets[j] in byTime[t]) {
+            xs.push(byTime[t][assets[i]]); ys.push(byTime[t][assets[j]]);
+          }
+        }
+        maxCorr = Math.max(maxCorr, Math.abs(pearson(xs, ys)));
+      }
+    }
+    const gt070 = maxCorr > 0.70;
+    let triage = "STANDBY", reason = gt070 ? "peacetime_fragile_watch" : "peacetime_exit_healthy";
+    if (forced > 0) {
+      if (gt070 && maxZ >= 2.5) { triage = "TYPE_B_STRUCTURAL_FATAL"; reason = "hidden_corr_gt_070_exit_crunch"; }
+      else { triage = "TYPE_A_HEADLINE_PSEUDO"; reason = "headline_overreaction_exit_intact"; }
+    }
+    return { triage, reason, hidden_corr_max: Number(maxCorr.toFixed(3)), hidden_corr_gt_070: gt070, forced_flow_events: forced, max_z: Number(maxZ.toFixed(2)), source: "snapshot" };
+  }
+
+  let latestAudit = computeLocalExitAudit(sess);
+  function renderExitAudit(a) {
+    const badge = document.getElementById("e8a-badge");
+    const met = document.getElementById("e8a-metrics");
+    if (!badge || !met || !a) return;
+    badge.className = "e8a-badge " + (a.triage === "TYPE_B_STRUCTURAL_FATAL" ? "e8a-typeb" : a.triage === "TYPE_A_HEADLINE_PSEUDO" ? "e8a-typea" : "e8a-standby");
+    badge.textContent = a.triage === "TYPE_B_STRUCTURAL_FATAL" ? "TYPE B 構造破綻" : a.triage === "TYPE_A_HEADLINE_PSEUDO" ? "TYPE A 擬似破綻" : "STANDBY";
+    const corrTxt = `${a.hidden_corr_max}${a.hidden_corr_gt_070 ? " (>0.70 警戒)" : ""}`;
+    met.textContent = `隠れ相関(最大): ${corrTxt} ／ 強制フロー: ${a.forced_flow_events}件 (max z=${a.max_z}) ／ ${a.reason} [${a.source || "live"}]`;
+  }
+  renderExitAudit(latestAudit);
+
+  // 非同期バックグラウンド同期: 初回描画を一切ブロックせず Render API (/boards, /audit) を取得
+  async function syncRemoteAsync() {
+    if (!apiUrl) return;
+    const base = apiUrl.replace(/\/boards\/?$/, "").replace(/\/$/, "");
+    const tasks = [
+      (async () => {
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 8000);
+        try {
+          const r = await fetch(apiUrl, { signal: ac.signal });
+          if (r.ok) {
+            const j = await r.json();
+            if (Array.isArray(j.sessions) && j.sessions.length) {
+              data.sessions = j.sessions;
+              X.remote_boards_synced = true;
+            }
+          }
+        } catch (_) {} finally { clearTimeout(to); }
+      })(),
+      (async () => {
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 8000);
+        try {
+          const r = await fetch(base + "/audit", { signal: ac.signal });
+          if (r.ok) {
+            latestAudit = await r.json();
+            renderExitAudit(latestAudit);
+          }
+        } catch (_) {} finally { clearTimeout(to); }
+      })(),
+    ];
+    await Promise.allSettled(tasks);
+  }
+  syncRemoteAsync();
 
   let onyxMap = {};
   // 台帳（Gno RPC）が落ちている・遅いときは2.5秒で諦め、盤面データの役割で判定する（スキャンが固まらないように）

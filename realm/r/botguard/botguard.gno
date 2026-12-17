@@ -219,14 +219,140 @@ type ScanBucket struct {
 }
 
 var (
-	boardCommits    = make(map[string]*BoardCommit)
-	boardCommitIDs  = []string{}
-	totalRuns       = 0
-	totalClears     = 0
-	totalClearedSum = 0
-	scanBuckets     = make(map[int]*ScanBucket)
-	trapKills       = make(map[string]int)
+	boardCommits     = make(map[string]*BoardCommit)
+	boardCommitIDs   = []string{}
+	totalRuns        = 0
+	totalClears      = 0
+	totalClearedSum  = 0
+	scanBuckets      = make(map[int]*ScanBucket)
+	trapKills        = make(map[string]int)
+	exitLedgers      = make(map[string]*ExitFragilityRecord)
+	exitLedgerAssets = []string{}
 )
+
+// TriageClass classifies a market shock into peacetime standby,
+// Type A (headline overreaction / pseudo-failure), or Type B (structural fatal failure).
+type TriageClass string
+
+const (
+	TriageStandby     TriageClass = "STANDBY"
+	TriageTypeAPseudo TriageClass = "TYPE_A_HEADLINE_PSEUDO"
+	TriageTypeBFatal  TriageClass = "TYPE_B_STRUCTURAL_FATAL"
+)
+
+// ExitFragilityRecord tracks peacetime exit liquidity & hidden correlation (>0.70 = 7000 bps)
+// and deterministic Type A vs. Type B triage when Forced Flow hits.
+type ExitFragilityRecord struct {
+	Asset                 string
+	RedemptionHeadroomBps int
+	OrderbookDepthUsd     int64
+	HiddenCorrBps         int
+	StructuralHealthOK    bool
+	FragilityFlag         bool
+	LastTriage            TriageClass
+	LastForcedSupplyUsd   int64
+	LastHeadlineShockBps  int
+	LastReason            string
+}
+
+// RecordExitFragility logs peacetime fragility (rETH redemption headroom, orderbook depth,
+// and hidden correlation > 0.70) to the on-chain ledger before any crash occurs.
+func RecordExitFragility(
+	cur realm,
+	asset string,
+	redemptionHeadroomBps int,
+	orderbookDepthUsd int64,
+	hiddenCorrBps int,
+	structuralHealthOK bool,
+) string {
+	assertOwnerOrAgent(cur)
+	if asset == "" {
+		panic("asset is required")
+	}
+	if orderbookDepthUsd <= 0 {
+		panic("orderbookDepthUsd must be positive")
+	}
+	if redemptionHeadroomBps < 0 || hiddenCorrBps < 0 || hiddenCorrBps > 10000 {
+		panic("bps parameter out of range")
+	}
+	fragile := hiddenCorrBps > 7000 || redemptionHeadroomBps < 500 || !structuralHealthOK
+	reason := "peacetime_exit_healthy"
+	if fragile {
+		reason = "peacetime_fragile_watch"
+	}
+	if _, exists := exitLedgers[asset]; !exists {
+		exitLedgerAssets = append(exitLedgerAssets, asset)
+	}
+	exitLedgers[asset] = &ExitFragilityRecord{
+		Asset:                 asset,
+		RedemptionHeadroomBps: redemptionHeadroomBps,
+		OrderbookDepthUsd:     orderbookDepthUsd,
+		HiddenCorrBps:         hiddenCorrBps,
+		StructuralHealthOK:    structuralHealthOK,
+		FragilityFlag:         fragile,
+		LastTriage:            TriageStandby,
+		LastReason:            reason,
+	}
+	if fragile {
+		return "FRAGILE_WATCH"
+	}
+	return "STANDBY_OK"
+}
+
+// EvaluateForcedFlow runs deterministic Type A vs. Type B binary triage
+// (exit narrowness x forced supply x structural health) when Forced Flow overlaps.
+// If Type B fires and linkedStrategyID is LIVE, the strategy is automatically HALTED.
+func EvaluateForcedFlow(
+	cur realm,
+	asset, linkedStrategyID string,
+	forcedSupplyUsd int64,
+	headlineShockBps int,
+	structuralHealthOK bool,
+) string {
+	assertOwnerOrAgent(cur)
+	rec, ok := exitLedgers[asset]
+	if !ok {
+		panic("asset not registered in exit ledger")
+	}
+	rec.StructuralHealthOK = structuralHealthOK
+	rec.LastForcedSupplyUsd = forcedSupplyUsd
+	rec.LastHeadlineShockBps = headlineShockBps
+	rec.FragilityFlag = rec.HiddenCorrBps > 7000 || rec.RedemptionHeadroomBps < 500 || !structuralHealthOK
+
+	if forcedSupplyUsd <= 0 && headlineShockBps <= 0 {
+		rec.LastTriage = TriageStandby
+		rec.LastReason = "no_forced_flow"
+		return string(TriageStandby)
+	}
+
+	fatalReason := ""
+	switch {
+	case !structuralHealthOK:
+		fatalReason = "structural_health_compromised"
+	case forcedSupplyUsd >= rec.OrderbookDepthUsd:
+		fatalReason = "forced_supply_exceeds_orderbook_depth"
+	case rec.HiddenCorrBps > 7000 && forcedSupplyUsd*2 >= rec.OrderbookDepthUsd:
+		fatalReason = "hidden_corr_gt_070_exit_crunch"
+	case rec.RedemptionHeadroomBps < 500 && forcedSupplyUsd*4 >= rec.OrderbookDepthUsd:
+		fatalReason = "redemption_headroom_exhausted"
+	}
+
+	if fatalReason != "" {
+		rec.LastTriage = TriageTypeBFatal
+		rec.LastReason = fatalReason
+		if linkedStrategyID != "" {
+			if strat, exists := strategies[linkedStrategyID]; exists && strat.Status == StatusLive {
+				strat.Status = StatusHalted
+				strat.TombstoneReason = "exit_audit_type_b:" + fatalReason
+			}
+		}
+		return string(TriageTypeBFatal) + ":" + fatalReason
+	}
+
+	rec.LastTriage = TriageTypeAPseudo
+	rec.LastReason = "headline_overreaction_exit_intact"
+	return string(TriageTypeAPseudo) + ":headline_overreaction_exit_intact"
+}
 
 // CommitBoardSession records a deterministic SHA-256 hash of a real-market board session on-chain.
 func CommitBoardSession(cur realm, sessionID, boardHash, marketWindow string) {
@@ -291,6 +417,27 @@ func Render(_ string) string {
 			" | " + strconv.Itoa(r.TrialsCount) + " | " + strconv.Itoa(r.EValueBps) +
 			" | " + strconv.Itoa(r.ConditionalEdgeBps) + " | " + strconv.FormatInt(r.DailyPnL, 10) +
 			" | " + note + " |\n")
+	}
+
+	if len(exitLedgerAssets) > 0 {
+		b.WriteString("\n## Exit Fragility & Forced-Flow Triage (Plan A)\n\n")
+		b.WriteString("| Asset | Redemption Headroom (bps) | Orderbook Depth (USD) | Hidden Corr (bps) | Fragile | Triage | Forced Supply (USD) | Reason |\n")
+		b.WriteString("|---|---:|---:|---:|---|---|---:|---|\n")
+		for _, asset := range exitLedgerAssets {
+			e := exitLedgers[asset]
+			flag := "NO"
+			if e.FragilityFlag {
+				flag = "YES"
+			}
+			b.WriteString("| " + e.Asset +
+				" | " + strconv.Itoa(e.RedemptionHeadroomBps) +
+				" | " + strconv.FormatInt(e.OrderbookDepthUsd, 10) +
+				" | " + strconv.Itoa(e.HiddenCorrBps) +
+				" | " + flag +
+				" | **" + string(e.LastTriage) + "**" +
+				" | " + strconv.FormatInt(e.LastForcedSupplyUsd, 10) +
+				" | " + e.LastReason + " |\n")
+		}
 	}
 
 	if len(boardCommitIDs) > 0 {
