@@ -356,7 +356,7 @@ body[data-lay="C"] { --panel-x: 11vmin; }
   <div>BotGuard を使うと、1匹の戦略を1回だけ調べられる</div>
   <div style="border-top:1px solid #d4ddd6;padding-top:10px;font-size:13px;color:#445">
     <b>Gno.land オンチェーン監査台帳（Onyx Testnet）</b><br>
-    ・3匹の戦略ID・E-Value監査・TOMBSTONED判定を <a href="https://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard" target="_blank" rel="noopener" style="color:#1e7a4c;font-weight:700">gno.land/r/.../botguard</a> からスキャン時に照会<br>
+    ・3匹の戦略ID・E-Value監査・TOMBSTONED判定を <a href="https://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard" target="_blank" rel="noopener" style="color:#1e7a4c;font-weight:700">gno.land/r/.../v2/botguard</a> からスキャン時に照会<br>
     ・盤面ハッシュ（改ざん防止コミット）：<code id="e8g">-</code>
   </div>
   <div class="e8a-box" id="e8a">
@@ -473,7 +473,7 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     return sc[0] > sc[8] ? (sc[0] - sc[1]) / (sc[0] - sc[8]) : 0;
   }
 
-  const apiUrl = new URLSearchParams(location.search).get("api");
+  const apiUrl = new URLSearchParams(location.search).get("api") || "https://botguard-live-boards.onrender.com/boards";
   const data = await (await fetch("live_boards.json")).json();
   // 遊ぶたびに相場（盤面）をランダムに選ぶ。動物と戦略の組は全相場で固定。リトライでは前回と違う相場にする
   let sessIdx = Math.floor(Math.random() * data.sessions.length);
@@ -580,7 +580,7 @@ body[data-lay="C"] { --panel-x: 11vmin; }
   async function loadOnyx() {
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 2500);
     try {
-      const q = btoa("gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard:");
+      const q = btoa("gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard:");
       const r = await fetch("https://rpc.latest.testnets.gno.land:443", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -806,8 +806,8 @@ body[data-lay="C"] { --panel-x: 11vmin; }
       + `<div class="e1s"><button id="e1cp" data-k="v">${lang === "en" ? "Copy Result" : "結果をコピー"}</button><button class="e1t" id="e1tw" data-k="v">X</button></div>`;
     const scanTxt = scanA >= 0 ? `BotGuard ${scanRes === "bad" ? "✗" : "✓"} (k=${scanK}, ${(profiles[KEYS[scanA]] || {}).gno_strategy_id || ""})` : (lang === "en" ? "No Scan" : "スキャン未使用");
     const shareText = lang === "en"
-      ? `BotGuard 3x3: ${reached}/${boards.length} (⏱ ${tm}) | ${scanTxt} | Board #${bHash || sess.id}\nhttps://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard`
-      : `BotGuard 3×3: ${reached}/${boards.length}（⏱ ${tm}）｜${scanTxt}｜盤面 #${bHash || sess.id}\nhttps://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard`;
+      ? `BotGuard 3x3: ${reached}/${boards.length} (⏱ ${tm}) | ${scanTxt} | Board #${bHash || sess.id}\nhttps://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard`
+      : `BotGuard 3×3: ${reached}/${boards.length}（⏱ ${tm}）｜${scanTxt}｜盤面 #${bHash || sess.id}\nhttps://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard`;
     const cpBtn = document.getElementById("e1cp");
     cpBtn.addEventListener("click", async () => {
       B.markValidAction("share_copy", { reached });
