@@ -1,649 +1,772 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>BotGuard 3x3 — Real-Market Minesweeper & On-Chain Audit</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+(() => {
+  const tBoot = performance.now();
+  const state = {
+    boot_ts: Date.now(),
+    ttfa_ms: null,
+    first_action_t: null,
+    last_action_t: null,
+    inter_action_ms: [],
+    invalid_clicks: 0,
+    invalid_points: [],
+    actions: [],
+    end_t: null,
+    retry_t: null,
+    ttc_to_end_ms: null,
+    ttc_to_retry_ms: null,
+    outcome: null,
+    reached_board: 0,
+    used_scan: false,
+  };
+
+  document.addEventListener("pointerdown", (ev) => {
+    const now = performance.now();
+    const hit = ev.target && ev.target.closest ? ev.target.closest("[data-k='v']") : null;
+    if (!hit) {
+      state.invalid_clicks += 1;
+      state.invalid_points.push({
+        t: Math.round(now - tBoot),
+        x: Math.round(ev.clientX),
+        y: Math.round(ev.clientY),
+      });
+    }
+  }, true);
+
+  function markValidAction(kind, meta = {}) {
+    const now = performance.now();
+    if (state.ttfa_ms === null) {
+      state.ttfa_ms = Math.round(now - tBoot);
+      state.first_action_t = now;
+    } else if (state.last_action_t !== null) {
+      state.inter_action_ms.push(Math.round(now - state.last_action_t));
+    }
+    state.last_action_t = now;
+    if (kind === "scan") state.used_scan = true;
+    state.actions.push({ kind, t: Math.round(now - tBoot), ...meta });
+  }
+
+  function markEnd(outcome, reachedBoard) {
+    const now = performance.now();
+    state.end_t = now;
+    state.outcome = outcome;
+    state.reached_board = reachedBoard;
+    if (state.first_action_t !== null) {
+      state.ttc_to_end_ms = Math.round(now - state.first_action_t);
+    }
+  }
+
+  function markRetry() {
+    const now = performance.now();
+    state.retry_t = now;
+    if (state.first_action_t !== null) {
+      state.ttc_to_retry_ms = Math.round(now - state.first_action_t);
+    }
+    const summary = exportResult();
+    console.log("[BOTGUARD_BENCH]", JSON.stringify(summary));
+    return summary;
+  }
+
+  function exportResult() {
+    const median = (arr) => {
+      if (!arr.length) return null;
+      const s = [...arr].sort((a, b) => a - b);
+      const m = Math.floor(s.length / 2);
+      return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+    };
+    return {
+      ttfa_ms: state.ttfa_ms,
+      median_step_ms: median(state.inter_action_ms),
+      inter_action_ms: state.inter_action_ms,
+      ttc_to_end_ms: state.ttc_to_end_ms,
+      ttc_to_retry_ms: state.ttc_to_retry_ms,
+      invalid_clicks: state.invalid_clicks,
+      outcome: state.outcome,
+      reached_board: state.reached_board,
+      used_scan: state.used_scan,
+    };
+  }
+
+  window.__BOTGUARD_BENCH__ = {
+    markValidAction,
+    markEnd,
+    markRetry,
+    export: exportResult,
+  };
+})();
+</script>
 <style>
-  :root {
-    --bg: #f4f6f1; --panel: #ffffff; --ink: #1b2420; --muted: #607067; --line: #d4ddd6;
-    --green: #1e7a4c; --green-soft: #e6f5ec; --amber: #c27803; --amber-soft: #fef6e4;
-    --red: #c92a2a; --red-soft: #fdecec; --accent: #22543d;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
-    background: var(--bg); color: var(--ink); min-height: 100vh;
-    display: flex; flex-direction: column; align-items: center; padding: 16px 12px 36px;
-  }
-  .shake { animation: shake 0.32s cubic-bezier(.36,.07,.19,.97) both; }
-  @keyframes shake {
-    10%,90%{transform:translate3d(-4px,0,0)} 20%,80%{transform:translate3d(6px,0,0)}
-    30%,50%,70%{transform:translate3d(-7px,0,0)} 40%,60%{transform:translate3d(7px,0,0)}
-  }
-  .tremble { animation: tremble 0.09s infinite alternate; }
-  @keyframes tremble { from{transform:translate(-2px,1px)} to{transform:translate(2px,-1px)} }
+:root {
+  --tile: 17vmin;
+  --gap: 1.2vmin;
+  --animal: 13vmin;
+  --animal-board-gap: 11vmin;
+  --pin: 7.2vmin;
+  --btn-w: 32vmin;
+  --ib: 6vmin;       /* i ボタンの大きさ */
+  --cb: 6vmin;       /* チャートボタンの大きさ */
+  --hold-ms: 900;
+  --end-hold-ms: 300;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  background: url(assets/mock/stage_bg.png) center / cover no-repeat;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+}
+.e1 { position: absolute; inset: 0; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: var(--animal-board-gap); }
+.e2 { display: flex; flex-direction: column; align-items: flex-start; gap: 2.2vmin; }
+.e20 { display: flex; align-items: center; gap: 2vmin; cursor: pointer; }
+.e20:hover .e3 { transform: scale(1.06); }
+.e21 { min-width: 15vmin; font-size: 5.5vmin; font-weight: 900; color: #fff; -webkit-text-stroke: .3vmin #000; text-shadow: 0 .4vmin 0 #000; }
+.e22 { outline: 1.2vmin solid var(--glow); outline-offset: -1.2vmin; animation: e23 .7s ease-in-out infinite alternate; }
+@keyframes e23 { from { filter: brightness(1); } to { filter: brightness(1.45); } }
+.e24 { outline: .8vmin solid #1e9e5a; outline-offset: .2vmin; box-shadow: 0 0 1.8vmin #1e9e5a; }
+.e25 { outline: .8vmin dashed #d92b2b; outline-offset: .2vmin; opacity: .58; }
+.e26 { outline: .6vmin solid #fff; outline-offset: .2vmin; }
+.e29 { outline: .8vmin dashed #8a8f99; outline-offset: .2vmin; filter: grayscale(.6); }
+.e50 { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 15; }
+.e50.e17 { display: flex; }
+.e51 { background: #fff; border: 3px solid #1b2420; border-radius: 18px; padding: 20px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+.e52 { font-size: 18px; font-weight: 900; color: #1b2420; }
+.e53 { display: flex; gap: 16px; }
+.e54 { width: 15vmin; height: 15vmin; border-radius: 1.8vmin; border: .5vmin solid var(--ring); background: #f4f6f1; padding: .5vmin; cursor: pointer; }
+.e54 img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.e54:hover { transform: scale(1.06); }
+.e55 { font-size: 14px; font-weight: 800; color: #556; background: none; border: 0; cursor: pointer; padding: 4px 12px; }
+.e3 { width: var(--animal); height: var(--animal); border-radius: 1.8vmin; overflow: hidden; background: rgba(255,255,255,.92); border: .45vmin solid var(--ring, #222); transition: transform .12s; padding: .4vmin; }
+.e3 img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.e4 { display: grid; grid-template-columns: repeat(3, var(--tile)); gap: var(--gap); position: relative; }
+.e5 { position: relative; width: var(--tile); height: var(--tile); border-radius: 1.4vmin; overflow: hidden; cursor: pointer;
+      background: url(assets/mock/tile_idle.png) center / cover; box-shadow: 0 0.6vmin 0 rgba(0,0,0,.35); }
+.e5:hover { background-image: url(assets/mock/tile_hover.png); }
+.e5.e6 { background-image: url(assets/mock/tile_safe.png); cursor: default; }
+.e5.e7 { background-image: url(assets/mock/tile_bomb.png); cursor: default; }
+.e5.e8 { outline: 1vmin solid #fff; outline-offset: -1vmin; }
+.e10 { position: absolute; width: var(--pin); height: var(--pin); pointer-events: none; border-radius: 50%; background: rgba(255,255,255,.94); border: .45vmin solid var(--ring, #222); padding: .2vmin; object-fit: contain; filter: drop-shadow(0 .3vmin .3vmin rgba(0,0,0,.45)); }
+.e10.e11 { left: .4vmin; top: .4vmin; }
+.e10.e12 { right: .4vmin; top: .4vmin; }
+.e10.e13 { left: calc(50% - var(--pin) / 2); bottom: .4vmin; }
+.e14 { position: relative; width: var(--btn-w); cursor: pointer; margin-top: 1vmin; }
+.e27 { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 3.6vmin; font-weight: 900; letter-spacing: .05em; color: #fff; -webkit-text-stroke: .25vmin #5a2a00; paint-order: stroke fill; pointer-events: none; }
+.e58 { display: none; }
+.e20.e90 { cursor: default; }
+.e20.e90 .e3 { filter: grayscale(1); opacity: .45; }
+.e20.e90 .e21 { color: #bbb; }
+.e88 { display: block; font-size: 4vmin; margin-top: .4vmin; }
+.e89 { font-size: 14px; font-weight: 700; color: #a33; }
+.e2 { position: relative; }
+.e80, .e81 { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%;
+  background: #fff; border: .5vmin solid #1b2420; box-shadow: 0 .5vmin 0 rgba(0,0,0,.35); }
+.e80 { width: var(--ib); height: var(--ib); font: italic 900 calc(var(--ib) * .62)/1 Georgia, serif; color: #1b2420; }
+.e81 { width: var(--cb); height: var(--cb); }
+.e81 svg { width: 66%; height: 66%; display: block; pointer-events: none; }
+.e80:hover, .e81:hover { transform: scale(1.08); }
+.e81.e17 { background: #ffd36b; }
+/* 配置A：i は BotGuard と盤面の間（BotGuard の高さ）、チャートは盤面の右上の角に重ねる */
+body[data-lay="A"] .e80 { left: calc(100% + (var(--animal-board-gap) - var(--ib)) / 2); bottom: calc(var(--btn-w) * .14); }
+body[data-lay="A"] .e81 { right: calc(var(--cb) * -.45); top: calc(var(--cb) * -.45); }
+/* 配置B：大きめ。i は BotGuard のすぐ右、チャートは盤面の上・右寄せ */
+body[data-lay="B"] { --ib: 8vmin; --cb: 8vmin; }
+body[data-lay="B"] .e80 { left: calc(var(--btn-w) + 1.5vmin); bottom: calc(var(--btn-w) * .14 - 1vmin); }
+body[data-lay="B"] .e81 { right: 0; top: calc(var(--cb) * -1 - 1.6vmin); }
+/* 配置C：i は盤面の左下の外、チャートは盤面の右上の外（右側） */
+body[data-lay="C"] { --ib: 7vmin; --cb: 7vmin; }
+body[data-lay="C"] .e80 { left: calc(100% + (var(--animal-board-gap) - var(--ib)) / 2); bottom: 0; }
+body[data-lay="C"] .e81 { right: calc(var(--cb) * -1 - 1.6vmin); top: 0; }
+.e82 { position: absolute; top: 0; left: calc(100% + var(--panel-x, 2vmin)); width: 28vmin; display: none; flex-direction: column; gap: var(--gap); z-index: 3; }
+body[data-lay="C"] { --panel-x: 11vmin; }
+.e4.e87 { margin-right: calc(var(--panel-x, 2vmin) + 28vmin); }
+.e83 svg { flex: 1; min-width: 0; width: 100%; height: auto; }
+.e82.e17 { display: flex; }
+.e83 { height: var(--tile); display: flex; align-items: center; gap: 1vmin; background: rgba(20,24,32,.88); border-radius: 1.2vmin; padding: 0 1.2vmin; }
+.e83 b { color: #ffd36b; font-size: 2vmin; width: 4.5vmin; flex: none; }
+.e84 { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 16; }
+.e84.e17 { display: flex; }
+.e85 { background: #fff; border: 3px solid #1b2420; border-radius: 18px; padding: 20px 26px; max-width: 560px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.6; color: #1b2420; }
+.e85 h3 { font-size: 19px; }
+.e85 button { align-self: center; }
+.e70 { position: fixed; z-index: 60; pointer-events: none; display: none; max-width: 400px; padding: 1.2vmin 1.6vmin; border-radius: 1.2vmin; background: rgba(20,24,32,.94); color: #fff; font-size: 1.9vmin; line-height: 1.5; box-shadow: 0 .6vmin 2vmin rgba(0,0,0,.4); white-space: pre-line; }
+.e70.e17 { display: block; }
+.e70 b { color: #ffd36b; }
+.e64 { font-size: 2.6vmin; font-weight: 900; padding: .3vmin 1vmin; border-radius: 1vmin; color: #fff; white-space: nowrap; -webkit-text-stroke: 0; }
+.e64.e65 { background: #1e9e5a; border: .35vmin solid #fff; }
+.e64.e65.e67 { background: rgba(30,158,90,.72); border: .35vmin dashed #fff; }
+.e64.e66 { background: #d92b2b; border: .35vmin solid #fff; }
+.e63 { font-size: 1.7vmin; font-weight: 800; color: #fff; -webkit-text-stroke: .2vmin #5a2a00; paint-order: stroke fill; margin-right: .6vmin; white-space: nowrap; }
+.e59 { width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: rgba(0,0,0,.35); border: .25vmin solid rgba(255,255,255,.7); transition: background .25s, transform .25s; }
+.e59.e17 { background: #ff8a00; border-color: #fff; box-shadow: 0 0 1vmin #ff8a00; }
+.e59.e60 { transform: scale(1.5); }
+.e14.e61 { animation: e62 .8s ease-in-out infinite alternate; }
+@keyframes e62 { from { filter: brightness(1.05) drop-shadow(0 0 1vmin var(--heat, #ff8a00)) drop-shadow(0 0 .4vmin var(--heat, #ff8a00)); } to { filter: brightness(1.35) drop-shadow(0 0 3vmin var(--heat, #ff8a00)) drop-shadow(0 0 1vmin var(--heat, #ff8a00)); } }
+.e92 { position: absolute; inset: 0; pointer-events: none; background: var(--heat, transparent); mix-blend-mode: color; opacity: 0;
+  -webkit-mask: url(assets/mock/btn_scan.png) center / 100% 100% no-repeat; mask: url(assets/mock/btn_scan.png) center / 100% 100% no-repeat; transition: background .4s, opacity .4s; }
+.e14.e61 .e92 { opacity: 1; mix-blend-mode: hard-light; }
+.e14.e61 .e27 { -webkit-text-stroke-color: rgba(0,0,0,.65); }
+.e91 { width: var(--btn-w); margin-top: -.6vmin; }
+.e93 { display: flex; gap: .6vmin; height: 2vmin; }
+.e96 { flex: 1; border-radius: .8vmin; border: .3vmin solid rgba(0,0,0,.55); background: rgba(20,24,32,.55); transition: background .4s, box-shadow .4s; }
+.e96.e17:nth-child(1) { background: #2340ff; box-shadow: 0 0 1vmin #2340ff; }
+.e96.e17:nth-child(2) { background: #ffe100; box-shadow: 0 0 1vmin #ffe100; }
+.e96.e17:nth-child(3) { background: #ff1e1e; box-shadow: 0 0 1vmin #ff1e1e; }
+.e97 { margin-top: .4vmin; font-size: 2vmin; font-weight: 900; color: #fff; -webkit-text-stroke: .25vmin #1b2420; paint-order: stroke fill; }
+.e95 { display: flex; justify-content: space-between; margin-top: .4vmin; font-size: 1.8vmin; font-weight: 800; color: #fff; -webkit-text-stroke: .2vmin #1b2420; paint-order: stroke fill; white-space: nowrap; }
+.e14.e28 .e27 { color: #ddd; -webkit-text-stroke-color: #444; }
+.e14 img { width: 100%; display: block; }
+.e15 { position: absolute; left: 4vmin; top: 3vmin; font-size: 7vmin; font-weight: 900; color: #fff;
+       -webkit-text-stroke: .35vmin #000; text-shadow: 0 .5vmin 0 #000; }
+.e16 { position: absolute; left: 50%; bottom: 3vmin; transform: translateX(-50%); width: 34vmin; cursor: pointer; display: none; z-index: 5;
+       filter: drop-shadow(0 1vmin 1.5vmin rgba(0,0,0,.6)); }
+.e16 img { width: 100%; display: block; }
+.e16.e17 { display: block; }
+/* 表情の色：自信＝緑、迷い＝黄、外した＝赤（枠の色は動物ごとのまま） */
+.e10[data-face="confident"], .e3[data-face="confident"], .e1h[data-face="confident"] { background: #9be7a5; }
+.e10[data-face="unsure"], .e3[data-face="unsure"], .e1h[data-face="unsure"] { background: #ffd866; }
+.e10[data-face="sad"], .e3[data-face="sad"], .e1h[data-face="sad"] { background: #ff9a9a; }
+.e1s { display: flex; gap: 1.6vmin; justify-content: center; margin-top: 1.4vmin; pointer-events: auto; }
+.e1s button { padding: 1vmin 2.2vmin; border: .35vmin solid #1b2420; border-radius: 1.2vmin; background: #fff; color: #1b2420; font-size: 2.3vmin; font-weight: 900; cursor: pointer; -webkit-text-stroke: 0; }
+.e1s button.e1t { background: #1b2420; color: #fff; }
+.e1h b.e67 { border-style: dashed; opacity: .88; }
+.e1c { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 6; display: none; text-align: center; color: #fff; pointer-events: none;
+  -webkit-text-stroke: .35vmin #1b2420; paint-order: stroke fill; font-weight: 900; }
+.e1c.e17 { display: block; }
+.e1d { font-size: 13vmin; line-height: 1; }
+.e1d small { font-size: 6vmin; }
+.e1e { font-size: 3.4vmin; margin-top: 1vmin; }
+.e1e.e1f { color: #ffd36b; }
+.e1g { display: flex; gap: 3vmin; justify-content: center; margin-top: 2.4vmin; }
+.e1h { position: relative; width: 12vmin; height: 12vmin; border-radius: 50%; background: rgba(255,255,255,.94); border: .6vmin solid var(--ring, #222); }
+.e1h img { width: 100%; height: 100%; object-fit: contain; }
+.e1m { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 1.2vmin; white-space: nowrap; font-size: 2.4vmin; }
+.e1g { margin-bottom: 1vmin; }
+.e1h { pointer-events: auto; cursor: pointer; }
+.e1n { margin: 0 auto; max-width: 64vmin; min-height: 7vmin; font-size: 2.2vmin; line-height: 1.5; -webkit-text-stroke: 0; font-weight: 700;
+  background: rgba(20,24,32,.9); border-radius: 1.2vmin; padding: 1vmin 1.6vmin; visibility: hidden; }
+.e1n.e17 { visibility: visible; }
+.e1h.e1j { filter: grayscale(1); opacity: .6; }
+.e1h b { position: absolute; right: -1.6vmin; bottom: -1.2vmin; font-size: 3.4vmin; background: #fff; color: #1b2420; border-radius: 1vmin; padding: 0 .8vmin; -webkit-text-stroke: 0; border: .3vmin solid #1b2420; }
+@keyframes e1k { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-2.2vmin); } 60% { transform: translateY(0); } 80% { transform: translateY(-.8vmin); } }
+.e1l { animation: e1k .6s ease-out; }
+.e19 { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 600ms ease-out; z-index: 4; }
+.e19.e17 { opacity: .62; }
 
-  .top { width: 100%; max-width: 860px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 14px; }
-  .top h1 { margin: 0; font-size: 19px; }
-  .tabs { display: flex; gap: 6px; }
-  .tab { padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); font-weight: 700; font-size: 12px; cursor: pointer; }
-  .tab.active { background: var(--ink); color: #fff; }
-  .controls { width: 100%; max-width: 860px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 13px; }
-  select { padding: 5px 8px; border: 1.5px solid var(--line); border-radius: 6px; background: #fff; font-weight: 600; color: var(--ink); }
-
-  .view { width: 100%; max-width: 860px; display: none; }
-  .view.active { display: block; }
-  .stage { display: grid; grid-template-columns: 245px 1fr 245px; gap: 14px; align-items: start; }
-  @media (max-width: 780px) { .stage { grid-template-columns: 1fr; } .board-wrap { order: -1; } }
-
-  .card { background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; }
-  .card h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
-  .animal { border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; cursor: pointer; transition: 0.1s; }
-  .animal:hover:not(.disabled) { border-color: var(--accent); background: #fafcf9; }
-  .animal.selected { border-color: var(--green); background: var(--green-soft); }
-  .animal.tombstoned { opacity: 0.45; background: #f2f2f2; border-style: dashed; }
-  .animal.disabled { cursor: default; }
-  .animal-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px; }
-  .animal-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
-  .speech { margin-top: 6px; font-size: 12px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; line-height: 1.4; }
-  .badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
-  .badge.ok { background: var(--green-soft); color: var(--green); }
-  .badge.warn { background: var(--amber-soft); color: var(--amber); }
-  .badge.bad { background: var(--red-soft); color: var(--red); }
-
-  .board-wrap { display: flex; flex-direction: column; align-items: center; }
-  .status-bar { width: 100%; min-height: 44px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
-  .col-labels { display: grid; grid-template-columns: 44px repeat(3, 88px); gap: 8px; margin-bottom: 4px; font-size: 10px; color: var(--muted); text-align: center; font-weight: 600; }
-  .grid-row { display: grid; grid-template-columns: 44px repeat(3, 88px); gap: 8px; margin-bottom: 8px; align-items: center; }
-  .row-label { font-size: 11px; font-weight: 800; color: var(--muted); text-align: right; padding-right: 4px; }
-  .cell { height: 88px; background: var(--panel); border: 2px solid #b8c6bc; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; cursor: pointer; position: relative; transition: 0.08s; user-select: none; }
-  .cell:hover:not(.locked) { border-color: var(--ink); transform: translateY(-2px); }
-  .cell .coord { position: absolute; top: 5px; left: 7px; font-size: 10px; color: var(--muted); font-weight: 600; }
-  .cell.hint-safe { border-color: var(--green); background: var(--green-soft); }
-  .cell.suspense { border-color: var(--amber); background: var(--amber-soft); }
-  .cell.fakeout { border-color: var(--red); background: #ffccd0; color: var(--red); }
-  .cell.safe-open { border-color: var(--green); background: #c9f0d9; color: var(--green); }
-  .cell.bomb-open { border-color: var(--red); background: #f8b4b4; color: var(--red); }
-  .cell.locked { cursor: default; }
-
-  .btn { width: 100%; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 7px; background: var(--ink); color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; margin-top: 6px; }
-  .btn.secondary { background: #fff; color: var(--ink); }
-  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
-  .log-box { font-family: ui-monospace, Consolas, monospace; font-size: 11px; background: #171d1a; color: #cde3d5; border-radius: 7px; padding: 9px; min-height: 108px; line-height: 1.5; white-space: pre-wrap; }
-
-  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
-  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
-  th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
-  .num { text-align: right; font-family: ui-monospace, Consolas, monospace; }
-  .bomb-row { background: var(--red-soft); }
-
-  .overlay, .cutin { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
-  .overlay { background: rgba(18,24,21,0.74); }
-  .overlay.show, .cutin.show { display: flex; }
-  .cutin { background: rgba(15,20,17,0.88); color: #fff; flex-direction: column; cursor: pointer; text-align: center; }
-  .modal { background: #fff; border: 2px solid var(--ink); border-radius: 12px; max-width: 440px; width: 100%; padding: 20px; text-align: center; }
-  .apology { font-size: 18px; font-weight: 800; margin: 10px 0; padding: 12px; border-radius: 8px; background: var(--red-soft); color: var(--red); }
-  .apology.win { background: var(--green-soft); color: var(--green); }
-  .truth-list { text-align: left; font-size: 12px; margin: 12px 0; border-top: 1px solid var(--line); padding-top: 10px; }
+/* 3-slide text-only onboarding */
+.e30 { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none; align-items: center; justify-content: center; z-index: 20; padding: 4vmin; }
+.e30.e17 { display: flex; }
+.e31 { width: 100%; max-width: 520px; background: #fff; border: 3px solid #1b2420; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+.e32 { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 800; color: #556; }
+.e33 { overflow: hidden; border-radius: 12px; background: #f4f6f1; }
+.e34 { display: flex; transition: transform .26s cubic-bezier(.22,.9,.32,1); }
+.e98 { display: flex; flex-direction: column; gap: 12px; text-align: left; font-size: 15px; width: 100%; }
+.e99 { display: flex; align-items: center; gap: 12px; }
+.e9a { display: flex; flex-direction: column; gap: 3px; flex: none; }
+.e9b { display: block; width: 92px; padding: 1px 0; border-radius: 10px; text-align: center; font-size: 12px; font-weight: 900; color: #fff; -webkit-text-stroke: .6px rgba(0,0,0,.6); paint-order: stroke fill; }
+.e9c { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #1b2420; background: #fff; display: flex; align-items: center; justify-content: center; color: #1b2420; margin: 0 29px; }
+.e35 { flex: 0 0 100%; min-height: 130px; padding: 28px 20px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 18px; font-weight: 800; line-height: 1.6; color: #1b2420; }
+.e36 { display: flex; justify-content: center; gap: 8px; }
+.e37 { width: 10px; height: 10px; border-radius: 99px; border: 0; background: #cfd6d1; cursor: pointer; transition: width .2s, background .2s; }
+.e37.e17 { width: 26px; background: #1b2420; }
+.e38 { display: flex; gap: 10px; }
+.e39 { padding: 11px 16px; border: 2px solid #1b2420; border-radius: 10px; font-size: 14px; font-weight: 800; cursor: pointer; background: #1b2420; color: #fff; }
+.e39.e40 { background: #fff; color: #1b2420; }
+.e39:disabled { opacity: .35; cursor: default; }
 </style>
 </head>
 <body>
-<div class="top">
-  <h1>BotGuard 3×3 <span style="font-weight:400;font-size:12px;color:var(--muted)">Real-Market Zero-RNG Engine</span></h1>
-  <div class="tabs">
-    <button class="tab active" id="tabGameBtn">Game（3×3 / 36盤面）</button>
-    <button class="tab" id="tabEngineBtn">Engine &amp; Live Market（裏側）</button>
-  </div>
+<div class="e15" id="e15"></div>
+<div class="e1">
+  <div class="e2" id="e2"><div class="e14" id="e14" data-k="v"><img id="e18" src="assets/mock/btn_scan.png" alt=""><span class="e92"></span><span class="e27">BotGuard</span></div><div class="e91" id="e91"><div class="e93" id="e93"><span class="e96"></span><span class="e96"></span><span class="e96"></span></div><div class="e97">予想正確度</div></div><div class="e58" id="e58"><span class="e63" id="e63">判定の確かさ</span></div><div class="e80" id="e80" data-k="v">i</div></div>
+  <div class="e4" id="e4"></div>
 </div>
-
-<div class="controls">
-  <div>
-    相場スロット（乱数ゼロ・全員共通）:
-    <select id="sessionSelect"></select>
+<div class="e19" id="e19"></div>
+<div class="e70" id="e70"></div>
+<div class="e84" id="e84"><div class="e85">
+  <h3>動物たちの戦略</h3>
+  <div>3匹にはそれぞれ戦略があって、その戦略でマスを選んでいる。戦略は次の3つ。どの子がどれかは秘密</div>
+  <div>・ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける<br>・20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る<br>・SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める</div>
+  <div>BotGuard を使うと、1匹の戦略を1回だけ調べられる</div>
+  <div style="border-top:1px solid #d4ddd6;padding-top:10px;font-size:13px;color:#445">
+    <b>Gno.land オンチェーン監査台帳（Onyx Testnet）</b><br>
+    ・3匹の戦略ID・E-Value監査・TOMBSTONED判定を <a href="https://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard" target="_blank" rel="noopener" style="color:#1e7a4c;font-weight:700">gno.land/r/.../botguard</a> からスキャン時に照会<br>
+    ・盤面ハッシュ（改ざん防止コミット）：<code id="e8g">-</code>
   </div>
-  <div>盤面 <b id="roundNum">1</b>/36 ｜ ドボン <b id="bombNum">1</b>個</div>
-</div>
+  <button class="e39" id="e86" data-k="v">閉じる</button>
+</div></div>
+<div class="e50" id="e50"><div class="e51"><div class="e52" id="e56">BotGuard：どれを調べる？</div><div class="e89">地雷が少ないうちは、弱い戦略も ✓ になる</div><div class="e53" id="e53"></div><button class="e55" id="e57" data-k="v">×</button></div></div>
+<div class="e1c" id="e1c"></div>
+<div class="e16" id="e16" data-k="v"><img src="assets/mock/btn_retry.png" alt=""></div>
 
-<div class="view active" id="viewGame">
-  <main class="stage" id="stage">
-    <section class="card">
-      <h2>1. 動物に聞く（1ターン1匹）</h2>
-      <div id="animals"></div>
-    </section>
-
-    <section class="board-wrap">
-      <div class="status-bar">
-        <span id="statusText">読み込み中...</span>
-        <span id="skipHint" style="font-size:11px;color:var(--muted)"></span>
-      </div>
-      <div id="gridContainer"></div>
-    </section>
-
-    <section class="card">
-      <h2>2. BotGuard 監査端末</h2>
-      <div class="log-box" id="auditLog"></div>
-      <button class="btn" id="scanBtn" disabled>選択中の動物を精密スキャン（残り1回）</button>
-      <button class="btn secondary" id="tombBtn" disabled>嘘つきとして墓標（TOMBSTONED）を押す</button>
-      <button class="btn secondary" id="retryTopBtn">この相場を最初からやり直す (R)</button>
-    </section>
-  </main>
-</div>
-
-<div class="view" id="viewEngine">
-  <div class="card" style="margin-bottom:14px">
-    <h2>現在の 3×3 盤面の正体（GMOコイン実1時間足・非重複 stride=3 × 24H通貨内ランク Top-K ドボン）</h2>
-    <div id="engineMeta" style="font-size:12px;color:var(--muted)"></div>
-    <table id="candleTable">
-      <thead><tr><th>マス</th><th>銘柄</th><th>時刻 (JST)</th><th class="num">Return</th><th class="num">Shock Z</th><th class="num">24H Rank</th><th>判定</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <div class="card" style="margin-bottom:14px">
-    <h2>3匹の動物の裏側（Gno オンチェーン3戦略との1対1紐付け）</h2>
-    <table id="botTable">
-      <thead><tr><th>動物</th><th>Gno 戦略ID / 役割</th><th>オンチェーン状態</th><th class="num">序盤(K≤3)</th><th class="num">終盤(K≥4)</th><th class="num">全36盤面</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <div class="card">
-    <h2>Onyx Testnet（onyx-1）公開 BotGuard Realm ライブ読み取り</h2>
-    <div style="font-size:12px;margin-bottom:8px">
-      Contract: <a href="https://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard" target="_blank">gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard ↗</a>
+<div class="e30" id="e30">
+  <div class="e31">
+    <div class="e32">
+      <span id="e41">1 / 3</span>
+      <button class="e39 e40" id="e42" data-k="v" style="padding:4px 10px;font-size:12px">EN</button>
     </div>
-    <div class="log-box" id="onyxBox">Onyx RPC (abci_query) 接続中...</div>
+    <div class="e33" id="e33" data-k="v"><div class="e34" id="e34"></div></div>
+    <div class="e36" id="e36"></div>
+    <div class="e38">
+      <button class="e39 e40" id="e43" data-k="v" style="flex:0 0 76px">←</button>
+      <button class="e39" id="e44" data-k="v" style="flex:1">→</button>
+    </div>
   </div>
 </div>
 
-<div class="cutin" id="cutin">
-  <div style="display:flex;gap:22px;font-size:40px;margin-bottom:12px">🦊 🦉 🐦‍⬛</div>
-  <div id="cutinTitle" style="font-size:17px;font-weight:800"></div>
-  <div style="font-size:12px;opacity:0.7;margin-top:6px">クリックでスキップ</div>
-</div>
-
-<div class="overlay" id="overlay">
-  <div class="modal">
-    <h3 id="modalTitle" style="margin:0 0 8px"></h3>
-    <div class="apology" id="apologyBox"></div>
-    <div id="modalSub" style="font-size:13px;color:var(--muted)"></div>
-    <div class="truth-list" id="truthList"></div>
-    <button class="btn" id="shareBtn">X / SNS 共有テキストをコピー</button>
-    <button class="btn secondary" id="openEngineFromModal">裏タブで今踏んだ実ローソク足を見る</button>
-    <button class="btn secondary" id="retryBtn">もう一回やる (R)</button>
-  </div>
-</div>
 <script>
-const COORDS = ["A1","B1","C1","A2","B2","C2","A3","B3","C3"];
-const ANIMALS_META = [
-  { id: "fox",  name: "キツネ",   icon: "🦊" },
-  { id: "owl",  name: "フクロウ", icon: "🦉" },
-  { id: "crow", name: "カラス",   icon: "🐦‍⬛" },
-];
-const ONYX_RPC = "https://rpc.latest.testnets.gno.land:443";
-const ONYX_REALM = "gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard";
+(async () => {
+  const B = window.__BOTGUARD_BENCH__;
+  // 追加の計測（ロガー本体は変えない）: 説明を閉じるまで、最初のマス、スキャンの盤面・対象・時刻
+  const X = window.__BG_EXTRA__ = { onboard_ms: null, first_tile_ms: null, scan_board: null, scan_animal: null, scan_ms: null, scan_result: null, animal_clicks: 0, tip_tile: 0, tip_animal: 0, sessions_played: [], info_opens: 0, chart_toggles: 0, tip_tile_chart: 0, layout: null, games: [] };
+  // 配置案：?lay=A/B/C（既定 A）
+  X.layout = document.body.dataset.lay = (new URLSearchParams(location.search).get("lay") || "A").toUpperCase();
+  const T0 = performance.now();
+  const HOLD = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--hold-ms")) || 900;
+  const END_HOLD = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--end-hold-ms")) || 300;
+  const KEYS = ["fox", "owl", "crow"];
+  const SPRITES = ["bear", "elephant", "rabbit"];
+  const RING = ["#e0302a", "#2a3fe0", "#f2c230"];
+  const PINC = ["e11", "e12", "e13"];
 
-let onyxRecords = {};
-let onyxLive = false;
-let onyxRaw = "";
-
-function decodeB64Utf8(b64) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder("utf-8").decode(bytes);
-}
-
-function parseOnyxLedger(md) {
-  const map = {};
-  for (const line of md.split(/\r?\n/)) {
-    if (!line.startsWith("|")) continue;
-    const cols = line.split("|").map(s => s.trim()).slice(1, -1);
-    if (cols.length < 9) continue;
-    if (cols[0] === "ID" || cols[0].startsWith("---")) continue;
-    const status = cols[2].replace(/\*/g, "").trim();
-    map[cols[0]] = {
-      id: cols[0],
-      name: cols[1],
-      status,
-      venue: cols[3],
-      trials: Number(cols[4]),
-      eValueBps: Number(cols[5]),
-      condEdgeBps: Number(cols[6]),
-      dailyPnL: Number(cols[7]),
-      note: cols[8],
-    };
-  }
-  return map;
-}
-
-const AudioCtx = window.AudioContext || window.webkitAudioContext;
-let actx = null;
-function beep(freq, dur = 0.08, type = "sine", vol = 0.11) {
-  try {
-    if (!actx) actx = new AudioCtx();
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, actx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
-    o.connect(g); g.connect(actx.destination);
-    o.start(); o.stop(actx.currentTime + dur);
-  } catch (_) {}
-}
-
-let DATA = null;
-let currentSession = null;
-let state = {};
-let skipResolve = null;
-
-function switchTab(name) {
-  document.getElementById("tabGameBtn").classList.toggle("active", name === "game");
-  document.getElementById("tabEngineBtn").classList.toggle("active", name === "engine");
-  document.getElementById("viewGame").classList.toggle("active", name === "game");
-  document.getElementById("viewEngine").classList.toggle("active", name === "engine");
-  if (name === "engine") renderEngineTab();
-}
-
-function initSession(sessionId) {
-  currentSession = DATA.sessions.find(s => s.id === sessionId) || DATA.sessions[0];
-  const profiles = currentSession.bot_profiles || {};
-  state = {
-    roundIdx: 0,
-    phase: "pick_animal",
-    scanLeft: 1,
-    scanning: false,
-    selectedAnimal: null,
-    advice: null,
-    lastAdviceAnimal: null,
-    lastSteppedCell: null,
-    animals: ANIMALS_META.map(a => {
-      const p = profiles[a.id] || {};
-      return {
-        ...a,
-        gnoStrategyId: p.gno_strategy_id || "",
-        gnoName: p.gno_name || "",
-        role: p.role || "",
-        roleLabel: p.role_label || "",
-        algo: p.algo_desc || "",
-        history: [],
-        scanned: false,
-        tombstoned: false,
-      };
-    }),
+  /* 実験用：この1行説明3枚を変えるだけで Sonnet の挙動・速度差を計測できる */
+  const SLIDES = {
+    ja: [
+      "3匹はそれぞれの戦略で、地雷のないマスを予想してくれる。どの子がどの戦略かは秘密",
+      "BotGuardで1匹の戦略を1回だけ調べられる。✗ が出た子は退場",
+      "盤面が進むほど地雷が増える。地雷（ドボン）は、その1時間に大きく値下がりしたマス。後半は運任せじゃない。考えていちばん安全なマスを選ぶ勝負",
+      "<div class=\"e98\"><div class=\"e99\"><span class=\"e9a\"><span class=\"e9b\" style=\"background:#2340ff\">BotGuard</span><span class=\"e9b\" style=\"background:#ffe100\">BotGuard</span><span class=\"e9b\" style=\"background:#ff1e1e\">BotGuard</span></span><span>地雷が増えるほど熱く光る。熱いほど判定が確か</span></div><div class=\"e99\"><span class=\"e9c\" style=\"font:italic 900 20px Georgia,serif\">i</span><span>動物たちの戦略</span></div><div class=\"e99\"><span class=\"e9c\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><line x1=\"5\" y1=\"3\" x2=\"5\" y2=\"21\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"3\" y=\"7\" width=\"4\" height=\"9\" fill=\"#ef5350\" stroke=\"#1b2420\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"20\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"10\" y=\"5\" width=\"4\" height=\"7\" fill=\"#2fbf71\" stroke=\"#1b2420\"/><line x1=\"19\" y1=\"5\" x2=\"19\" y2=\"22\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"17\" y=\"9\" width=\"4\" height=\"10\" fill=\"#2fbf71\" stroke=\"#1b2420\"/></svg></span><span>マスの値動き</span></div></div>",
+    ],
+    en: [
+      "Each animal uses its own strategy to predict a safe tile. Which animal has which strategy is a secret.",
+      "BotGuard scans one animal's strategy, once. An animal that gets a ✗ leaves the game.",
+      "Mines increase as you go. A mine is an hour where the price dropped sharply. Later boards aren't luck: reason out the safest tile.",
+      "<div class=\"e98\"><div class=\"e99\"><span class=\"e9a\"><span class=\"e9b\" style=\"background:#2340ff\">BotGuard</span><span class=\"e9b\" style=\"background:#ffe100\">BotGuard</span><span class=\"e9b\" style=\"background:#ff1e1e\">BotGuard</span></span><span>Glows hotter as mines increase. Hotter means more reliable.</span></div><div class=\"e99\"><span class=\"e9c\" style=\"font:italic 900 20px Georgia,serif\">i</span><span>The animals' strategies</span></div><div class=\"e99\"><span class=\"e9c\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><line x1=\"5\" y1=\"3\" x2=\"5\" y2=\"21\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"3\" y=\"7\" width=\"4\" height=\"9\" fill=\"#ef5350\" stroke=\"#1b2420\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"20\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"10\" y=\"5\" width=\"4\" height=\"7\" fill=\"#2fbf71\" stroke=\"#1b2420\"/><line x1=\"19\" y1=\"5\" x2=\"19\" y2=\"22\" stroke=\"#1b2420\" stroke-width=\"1.6\"/><rect x=\"17\" y=\"9\" width=\"4\" height=\"10\" fill=\"#2fbf71\" stroke=\"#1b2420\"/></svg></span><span>Price moves behind the tiles</span></div></div>",
+    ],
   };
-  document.getElementById("overlay").classList.remove("show");
-  render();
-  renderEngineTab();
-}
+  const OB_KEY = "botguard_mock_onboard_v1";
+  let lang = "ja", obIdx = 0;
 
-function currentBoard() {
-  return currentSession.boards[state.roundIdx];
-}
+  const elOb = document.getElementById("e30");
+  const elObTrack = document.getElementById("e34");
+  const elObDots = document.getElementById("e36");
+  const elObStep = document.getElementById("e41");
+  const elObLang = document.getElementById("e42");
+  const elObPrev = document.getElementById("e43");
+  const elObNext = document.getElementById("e44");
 
-function triggerCutin(text) {
-  const el = document.getElementById("cutin");
-  document.getElementById("cutinTitle").textContent = text;
-  el.classList.add("show");
-  beep(220, 0.14, "sawtooth", 0.08);
-  const timer = setTimeout(() => el.classList.remove("show"), 950);
-  el.onclick = () => { clearTimeout(timer); el.classList.remove("show"); };
-}
-
-function askAnimal(idx) {
-  if (state.phase !== "pick_animal") return;
-  const a = state.animals[idx];
-  if (a.tombstoned) return;
-  const board = currentBoard();
-  const pick = board.picks[a.id];
-  const cell = board.cells[pick.cell];
-  state.selectedAnimal = idx;
-  state.lastAdviceAnimal = a;
-  state.advice = {
-    animalIdx: idx,
-    targetIdx: pick.cell,
-    truthful: pick.truthful,
-    text: `「${COORDS[pick.cell]}（${cell.asset} ${cell.time}）は安全だよ（周囲のドボン: ${pick.nb}個）」`,
-  };
-  state.phase = "pick_cell";
-  beep(520, 0.06, "triangle", 0.1);
-  render();
-}
-
-function waitSkippable(ms) {
-  return new Promise(resolve => {
-    const t = setTimeout(() => { skipResolve = null; resolve(); }, ms);
-    skipResolve = () => { clearTimeout(t); skipResolve = null; resolve(); };
-  });
-}
-
-async function stepCell(cellIdx) {
-  if (state.phase !== "pick_cell") return;
-  state.phase = "animating";
-  state.lastSteppedCell = cellIdx;
-  const board = currentBoard();
-  const k = board.k;
-  const cellData = board.cells[cellIdx];
-  const isBomb = cellData.bomb;
-  const cellEl = document.querySelector(`[data-cell="${cellIdx}"]`);
-
-  if (state.advice) {
-    state.animals[state.advice.animalIdx].history.push({ k, truthful: state.advice.truthful });
-  }
-
-  const suspenseMs = k <= 3 ? 110 : (k <= 6 ? 420 + (k - 4) * 140 : 1050);
-  if (suspenseMs >= 400) {
-    document.getElementById("statusText").textContent = "判定中……";
-    document.getElementById("skipHint").textContent = "クリックでスキップ";
-    cellEl.classList.add("suspense", "tremble");
-    beep(160, 0.08, "sine", 0.09);
-    await waitSkippable(suspenseMs);
-    cellEl.classList.remove("tremble");
-
-    // Deterministic Nep-League fake-out on safe Lv.8 (or even rounds of Lv.7)
-    if (!isBomb && (k === 8 || (k === 7 && state.roundIdx % 2 === 0))) {
-      cellEl.classList.add("fakeout");
-      cellEl.innerHTML = `<span class="coord">${COORDS[cellIdx]}</span>あ……`;
-      beep(110, 0.18, "sawtooth", 0.12);
-      await waitSkippable(340);
-      cellEl.classList.remove("fakeout");
-    }
-  } else {
-    await waitSkippable(suspenseMs);
-  }
-  document.getElementById("skipHint").textContent = "";
-
-  if (isBomb) {
-    cellEl.classList.remove("suspense");
-    cellEl.classList.add("bomb-open");
-    cellEl.innerHTML = `<span class="coord">${COORDS[cellIdx]}</span>💥`;
-    document.getElementById("stage").classList.add("shake");
-    setTimeout(() => document.getElementById("stage").classList.remove("shake"), 350);
-    beep(95, 0.28, "sawtooth", 0.18);
-    state.phase = "ended";
-    setTimeout(() => showResult(false, cellData), 380);
-  } else {
-    cellEl.classList.remove("suspense");
-    cellEl.classList.add("safe-open");
-    cellEl.innerHTML = `<span class="coord">${COORDS[cellIdx]}</span>✓`;
-    beep(740, 0.09, "triangle", 0.12);
-    if (state.roundIdx + 1 >= currentSession.boards.length) {
-      state.phase = "ended";
-      setTimeout(() => showResult(true, cellData), 360);
-    } else {
-      const prevK = k;
-      state.roundIdx++;
-      const nextK = currentBoard().k;
-      setTimeout(() => {
-        state.phase = "pick_animal";
-        state.selectedAnimal = null;
-        state.advice = null;
-        render();
-        renderEngineTab();
-        if (nextK !== prevK && (nextK === 4 || nextK === 6 || nextK === 8)) {
-          triggerCutin(nextK === 8 ? "最終ゾーン：ドボン8個（8連戦）" : `ドボン ${nextK} 個ゾーン突入`);
-        }
-      }, k <= 3 ? 210 : 400);
-    }
-  }
-}
-
-async function runBotGuardScan() {
-  if (state.scanLeft <= 0 || state.selectedAnimal === null || state.scanning) return;
-  state.scanning = true;
-  render();
-  if (!onyxLive || !Object.keys(onyxRecords).length) {
-    await fetchOnyxLedger();
-  }
-  state.scanning = false;
-  state.scanLeft--;
-  state.animals[state.selectedAnimal].scanned = true;
-  beep(880, 0.1, "square", 0.08);
-  render();
-}
-
-function tombstoneSelected() {
-  if (state.selectedAnimal === null) return;
-  if (state.animals.filter(x => !x.tombstoned).length <= 1) return;
-  state.animals[state.selectedAnimal].tombstoned = true;
-  beep(150, 0.12, "sawtooth", 0.1);
-  if (state.phase === "pick_cell") {
-    state.phase = "pick_animal"; state.advice = null; state.selectedAnimal = null;
-  }
-  render();
-}
-
-function getOnChainRecord(a) {
-  return (a && a.gnoStrategyId && onyxRecords[a.gnoStrategyId]) ? onyxRecords[a.gnoStrategyId] : null;
-}
-
-function computeScanReport(a) {
-  const n = a.history.length;
-  const ok = a.history.filter(h => h.truthful).length;
-  const early = a.history.filter(h => h.k <= 3);
-  const late = a.history.filter(h => h.k >= 4);
-  const ePct = early.length ? Math.round(100 * early.filter(h => h.truthful).length / early.length) : null;
-  const lPct = late.length ? Math.round(100 * late.filter(h => h.truthful).length / late.length) : null;
-  const realStat = currentSession.summary[a.id];
-  const rec = getOnChainRecord(a);
-
-  const lines = [
-    `[BotGuard Gno オンチェーン監査] ${a.icon} ${a.name}`,
-    `戦略ID: ${a.gnoStrategyId || "(未紐付)"}`,
-    `正体: ${a.roleLabel || a.algo}`,
-  ];
-  if (rec) {
-    lines.push(
-      `Gno onyx-1 判定: ${rec.status} (${onyxLive ? "LIVE abci_query" : "cache"})`,
-      `Trials: ${rec.trials} | E-Value: ${rec.eValueBps} bps | Cond Edge: ${rec.condEdgeBps > 0 ? "+" : ""}${rec.condEdgeBps} bps`,
-      `台帳メモ: ${rec.note}${rec.dailyPnL ? ` (DailyPnL ${rec.dailyPnL})` : ""}`,
-    );
-  } else {
-    lines.push(`Gno onyx-1 判定: 取得不可（ローカル監査フォールバック）`);
-  }
-  lines.push(
-    `観測ログ: ${ok}/${n} 的中 (序盤:${ePct === null ? "-" : ePct + "%"} / 終盤:${lPct === null ? "-" : lPct + "%"})`,
-    `この相場36盤面実力: ${realStat.pct}% (序盤${realStat.early_pct}% → 終盤${realStat.late_pct}%)`,
-  );
-  return lines.join("\n");
-}
-
-function showResult(won, cellData) {
-  const reached = state.roundIdx + 1;
-  const k = currentBoard().k;
-  const lastA = state.lastAdviceAnimal || state.animals[0];
-  document.getElementById("modalTitle").textContent = won
-    ? "全36盤面 完全踏破 — VERIFIED"
-    : `盤面 ${reached}/36（ドボン${k}個）で爆死`;
-  const box = document.getElementById("apologyBox");
-  box.className = won ? "apology win" : "apology";
-  box.textContent = won
-    ? `${lastA.icon} ${lastA.name}「信じてくれてありがとう！」`
-    : `${lastA.icon} ${lastA.name}「ごめん……」`;
-  document.getElementById("modalSub").textContent = won
-    ? `相場スロット「${currentSession.label}」を制覇しました。`
-    : `踏んだマス: ${cellData.asset} ${cellData.time}（実リターン ${cellData.ret_bps}bp / Shock Z=${cellData.z} / 24H Rank=${cellData.rank ?? "-"}）`;
-
-  document.getElementById("truthList").innerHTML =
-    "<b>3匹の正体（Gno onyx-1 紐付け × 実相場36盤面）</b><br>" +
-    state.animals.map(a => {
-      const s = currentSession.summary[a.id];
-      const rec = getOnChainRecord(a);
-      const st = rec ? rec.status : (a.role === "verified_guardrail" ? "VERIFIED" : "TOMBSTONED");
-      return `${a.icon} ${a.name} = <b>${a.roleLabel || a.algo}</b> [${a.gnoStrategyId} / ${st}]（全${s.pct}%: 序盤${s.early_pct}%→終盤${s.late_pct}%）`;
-    }).join("<br>");
-
-  const shareText = won
-    ? `【BotGuard 3x3】実相場「${currentSession.label}」全36盤面（最終ドボン8個×8連戦）を完全踏破！本物の${lastA.name}(${lastA.gnoStrategyId})を見抜いた #BotGuard #GnomeTavern`
-    : `【BotGuard 3x3】実相場「${currentSession.label}」盤面 ${reached}/36（${cellData.asset} ${cellData.time}）で${lastA.name}(${lastA.roleLabel})に騙されて爆死… ${lastA.name}「ごめん……」 #BotGuard #GnomeTavern`;
-
-  document.getElementById("shareBtn").onclick = async () => {
-    try { await navigator.clipboard.writeText(shareText); document.getElementById("shareBtn").textContent = "コピーしました！"; }
-    catch (_) { alert(shareText); }
-  };
-  document.getElementById("overlay").classList.add("show");
-  renderEngineTab();
-}
-
-function render() {
-  const board = currentBoard();
-  document.getElementById("roundNum").textContent = board.round;
-  document.getElementById("bombNum").textContent = board.k;
-
-  const aWrap = document.getElementById("animals");
-  aWrap.innerHTML = "";
-  state.animals.forEach((a, i) => {
-    const div = document.createElement("div");
-    div.className = "animal" + (state.selectedAnimal === i ? " selected" : "") + (a.tombstoned ? " tombstoned" : "") + (state.phase !== "pick_animal" ? " disabled" : "");
-    const ok = a.history.filter(h => h.truthful).length;
-    let badge = `<span class="badge warn">ログ ${a.history.length}件</span>`;
-    if (a.tombstoned) {
-      badge = `<span class="badge bad">TOMBSTONED</span>`;
-    } else if (a.scanned) {
-      const rec = getOnChainRecord(a);
-      const isBad = rec ? rec.status === "TOMBSTONED" : a.role !== "verified_guardrail";
-      const label = rec ? `GNO: ${rec.status}` : (isBad ? "AUDIT: NG" : "AUDIT: OK");
-      badge = `<span class="badge ${isBad ? "bad" : "ok"}">${label}</span>`;
-    }
-    const speech = (state.advice && state.advice.animalIdx === i) ? `<div class="speech">${state.advice.text}</div>` : "";
-    const scanMeta = a.scanned ? ` ｜ ${a.gnoStrategyId}` : "";
-    div.innerHTML = `<div class="animal-head"><span>${a.icon} ${a.name}</span>${badge}</div><div class="animal-meta">蓄積: ${a.history.length}回（確認済: ${ok}的中）${scanMeta}</div>${speech}`;
-    div.onclick = () => {
-      if (state.phase === "pick_animal") askAnimal(i);
-      else if (state.phase === "pick_cell") { state.selectedAnimal = i; render(); }
-    };
-    aWrap.appendChild(div);
-  });
-
-  const gc = document.getElementById("gridContainer");
-  let html = `<div class="col-labels"><div></div>${board.times.map(t => `<div>${t}</div>`).join("")}</div>`;
-  for (let r = 0; r < 3; r++) {
-    html += `<div class="grid-row"><div class="row-label">${currentSession.assets[r]}</div>`;
-    for (let c = 0; c < 3; c++) {
-      const idx = r * 3 + c;
-      const isHint = state.advice && state.advice.targetIdx === idx;
-      const cls = "cell" + (state.phase !== "pick_cell" ? " locked" : "") + (isHint ? " hint-safe" : "");
-      html += `<div class="${cls}" data-cell="${idx}"><span class="coord">${COORDS[idx]}</span>${isHint ? "★" : ""}</div>`;
-    }
-    html += `</div>`;
-  }
-  gc.innerHTML = html;
-  gc.querySelectorAll(".cell").forEach(el => {
-    el.onclick = () => { if (state.phase === "pick_cell") stepCell(Number(el.dataset.cell)); };
-  });
-
-  document.getElementById("statusText").textContent = state.phase === "pick_animal"
-    ? "1. 動物を1匹選んで助言を聞く"
-    : "2. 踏むマスを選ぶ（逆らってもOK）";
-
-  const sel = state.selectedAnimal !== null ? state.animals[state.selectedAnimal] : null;
-  document.getElementById("scanBtn").disabled = !(state.scanLeft > 0 && sel && !sel.scanned && !state.scanning);
-  document.getElementById("scanBtn").textContent = state.scanning
-    ? "Gno onyx-1 照会中..."
-    : (state.scanLeft > 0
-      ? (sel ? `${sel.name}を Gno 精密スキャン（残り1回）` : "動物を選ぶと Gno スキャン可能（残り1回）")
-      : "Gno 精密スキャン使用済み");
-  document.getElementById("tombBtn").disabled = !(sel && !sel.tombstoned);
-
-  const totalLogs = state.animals.reduce((s, a) => s + a.history.length, 0);
-  const scannedAnimal = state.animals.find(a => a.scanned);
-  const logTarget = (sel && sel.scanned) ? sel : scannedAnimal;
-  document.getElementById("auditLog").textContent = logTarget
-    ? computeScanReport(logTarget)
-    : `総蓄積ログ: ${totalLogs}件 ｜ Gno onyx-1: ${onyxLive ? "接続OK" : "確認中"}\n乱数ゼロ・非重複 stride=3（GMOコイン実相場）\n1回だけ選んだ動物を Gno 台帳で精密スキャンし\n本物か逆選択/まぐれか永続開示できます。`;
-}
-
-function renderEngineTab() {
-  if (!currentSession) return;
-  const board = currentBoard();
-  document.getElementById("engineMeta").textContent =
-    `スロット: ${currentSession.label} / 盤面 ${board.round}/36 (ドボン K=${board.k}) / mode=${currentSession.mode || "legacy"} stride=${currentSession.stride || 1} / 生成: ${currentSession.generated_at_jst}`;
-  const tbody = document.querySelector("#candleTable tbody");
-  tbody.innerHTML = board.cells.map(c => `
-    <tr class="${c.bomb ? "bomb-row" : ""}">
-      <td><b>${COORDS[c.i]}</b>${state.lastSteppedCell === c.i ? " ← 選択" : ""}</td>
-      <td>${c.asset}</td>
-      <td>${c.time}</td>
-      <td class="num">${c.ret_bps > 0 ? "+" : ""}${c.ret_bps} bp</td>
-      <td class="num">${c.z.toFixed(3)}</td>
-      <td class="num">${c.rank !== undefined ? c.rank.toFixed(3) : "-"}</td>
-      <td>${c.bomb ? "💥 ドボン (Top-K)" : `✓ 安全 (周囲:${c.nb})`}</td>
-    </tr>`).join("");
-
-  const bt = document.querySelector("#botTable tbody");
-  bt.innerHTML = state.animals.map(a => {
-    const s = currentSession.summary[a.id];
-    const rec = getOnChainRecord(a);
-    const stText = rec ? `${rec.status} (E:${rec.eValueBps} / CE:${rec.condEdgeBps})` : "未取得";
-    return `<tr>
-      <td>${a.icon} ${a.name}</td>
-      <td><code>${a.gnoStrategyId}</code><br><span style="font-size:11px;color:var(--muted)">${a.roleLabel}</span></td>
-      <td><b>${stText}</b></td>
-      <td class="num">${s.early_pct !== undefined ? `${s.early_pct}% (${s.early_hits}/${s.early_total})` : "-"}</td>
-      <td class="num">${s.late_pct !== undefined ? `${s.late_pct}% (${s.late_hits}/${s.late_total})` : "-"}</td>
-      <td class="num">${s.pct}% (${s.hits}/${s.total})</td>
-    </tr>`;
-  }).join("");
-}
-
-async function fetchOnyxLedger() {
-  const box = document.getElementById("onyxBox");
-  try {
-    const q = btoa(ONYX_REALM + ":");
-    const res = await fetch(ONYX_RPC, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qrender", data: q } }),
+  function drawOb() {
+    const arr = SLIDES[lang];
+    elObTrack.innerHTML = arr.map((t) => `<div class="e35">${t}</div>`).join("");
+    elObTrack.style.transform = `translateX(-${obIdx * 100}%)`;
+    elObStep.textContent = `${obIdx + 1} / ${arr.length}`;
+    elObLang.textContent = lang === "ja" ? "EN" : "JA";
+    const g = document.getElementById("e63"); if (g) g.textContent = lang === "ja" ? "判定の確かさ" : "Certainty";
+    elObPrev.disabled = obIdx === 0;
+    elObNext.textContent = obIdx === arr.length - 1 ? "OK" : "→";
+    elObDots.innerHTML = arr.map((_, i) => `<button class="e37${i === obIdx ? " e17" : ""}" data-k="v" data-d="${i}"></button>`).join("");
+    elObDots.querySelectorAll(".e37").forEach((d) => {
+      d.addEventListener("click", () => { obIdx = Number(d.dataset.d); B.markValidAction("onboard", { slide: obIdx + 1 }); drawOb(); });
     });
-    const j = await res.json();
-    const raw = j?.result?.response?.ResponseBase?.Data;
-    if (raw) {
-      onyxRaw = decodeB64Utf8(raw);
-      onyxRecords = parseOnyxLedger(onyxRaw);
-      onyxLive = Object.keys(onyxRecords).length > 0;
-      box.textContent = onyxRaw;
-    } else {
-      onyxLive = false;
-      box.textContent = "取得成功（データ空）";
+  }
+  function closeOb() {
+    try { localStorage.setItem(OB_KEY, "1"); } catch (_) {}
+    elOb.classList.remove("e17");
+    if (X.onboard_ms === null) X.onboard_ms = Math.round(performance.now() - OB_T0);
+  }
+  let seenOb = false;
+  try { seenOb = localStorage.getItem(OB_KEY) === "1"; } catch (_) {}
+  // 読み込むたびに説明を出す（ユーザー指示 12/10）
+  const OB_T0 = performance.now();
+  drawOb();
+  elOb.classList.add("e17");
+  elObLang.addEventListener("click", () => { lang = lang === "ja" ? "en" : "ja"; drawOb(); });
+  elObPrev.addEventListener("click", () => { if (obIdx > 0) { obIdx--; B.markValidAction("onboard", { slide: obIdx + 1 }); drawOb(); } });
+  elObNext.addEventListener("click", () => {
+    B.markValidAction("onboard", { slide: obIdx + 1 });
+    if (obIdx < SLIDES[lang].length - 1) { obIdx++; drawOb(); }
+    else closeOb();
+  });
+  let sx = null;
+  document.getElementById("e33").addEventListener("pointerdown", (e) => { sx = e.clientX; });
+  document.getElementById("e33").addEventListener("pointerup", (e) => {
+    if (sx === null) return;
+    const dx = e.clientX - sx; sx = null;
+    if (dx < -40) { if (obIdx < SLIDES[lang].length - 1) { obIdx++; drawOb(); } else closeOb(); }
+    else if (dx > 40 && obIdx > 0) { obIdx--; drawOb(); }
+  });
+
+  function imgOf(a, mood) { return `assets/animals/${SPRITES[a]}_${mood}.webp`; }
+  function confOf(b, k) {
+    const sc = b.cells.map((c) => c.scores[k]).sort((x, y) => y - x);
+    return sc[0] > sc[8] ? (sc[0] - sc[1]) / (sc[0] - sc[8]) : 0;
+  }
+
+  const apiUrl = new URLSearchParams(location.search).get("api");
+  async function fetchBoards() {
+    if (apiUrl) {
+      try {
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 5000);
+        const r = await fetch(apiUrl, { signal: ac.signal });
+        clearTimeout(to);
+        if (r.ok) return await r.json();
+      } catch (_) {}
     }
-  } catch (e) {
-    onyxLive = false;
-    box.textContent = "Onyx RPC 取得エラー: " + e.message;
+    return await (await fetch("live_boards.json")).json();
   }
-  if (currentSession) {
+  const data = await fetchBoards();
+  // 遊ぶたびに相場（盤面）をランダムに選ぶ。動物と戦略の組は全相場で固定。リトライでは前回と違う相場にする
+  let sessIdx = Math.floor(Math.random() * data.sessions.length);
+  let sess = data.sessions[sessIdx];
+  let boards = sess.boards;
+  let profiles = sess.bot_profiles || {};
+  X.session = sess.id; X.sessions_played.push(sess.id);
+
+  let onyxMap = {};
+  // 台帳（Gno RPC）が落ちている・遅いときは2.5秒で諦め、盤面データの役割で判定する（スキャンが固まらないように）
+  async function loadOnyx() {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 2500);
+    try {
+      const q = btoa("gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard:");
+      const r = await fetch("https://rpc.latest.testnets.gno.land:443", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qrender", data: q } }),
+        signal: ac.signal,
+      });
+      const j = await r.json();
+      const raw = j?.result?.response?.ResponseBase?.Data;
+      if (!raw) return;
+      const bin = atob(raw), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const md = new TextDecoder("utf-8").decode(u8);
+      for (const line of md.split(/\r?\n/)) {
+        if (!line.startsWith("|")) continue;
+        const c = line.split("|").map((s) => s.trim()).slice(1, -1);
+        if (c.length >= 9 && c[0] !== "ID" && !c[0].startsWith("---")) {
+          onyxMap[c[0]] = c[2].replace(/\*/g, "").trim();
+        }
+      }
+    } catch (_) {} finally { clearTimeout(to); }
+  }
+  const onyxP = loadOnyx();
+
+  const elProg = document.getElementById("e15");
+  const elAnimals = document.getElementById("e2");
+  const elGrid = document.getElementById("e4");
+  const elScan = document.getElementById("e14");
+  const elScanImg = document.getElementById("e18");
+  const elRetry = document.getElementById("e16");
+  const elDim = document.getElementById("e19");
+
+  let gScan = null, outA = -1, scanK = 0, bi = 0, locked = false, scanLeft = 1, over = false, selA = -1, scanA = -1, scanRes = null, scanAt = 0;
+  const animalImgs = [], animalBoxes = [], animalRows = [], recEls = [], pinEls = [];
+  let hits = [0, 0, 0], played = 0, gameT0 = null, best = parseInt(localStorage.getItem("bg_best") || "0");
+  X.all3 = 0;
+  KEYS.forEach((k, a) => {
+    const row = document.createElement("div"); row.className = "e20"; row.setAttribute("data-k", "v");
+    const w = document.createElement("div"); w.className = "e3"; w.style.setProperty("--ring", RING[a]);
+    const im = document.createElement("img"); im.alt = ""; im.src = imgOf(a, "normal");
+    const rec = document.createElement("div"); rec.className = "e21";
+    w.appendChild(im); row.appendChild(w); row.appendChild(rec);
+    elAnimals.insertBefore(row, elScan); animalImgs.push(im); animalBoxes.push(w); animalRows.push(row); recEls.push(rec);
+    row.addEventListener("click", () => glow(a));
+    row.addEventListener("mouseenter", () => { X.tip_animal++; });
+  });
+  function syncBoxes() {
+    animalBoxes.forEach((w, a) => {
+      w.classList.remove("e24", "e25", "e26", "e29");
+      if (a === scanA) w.classList.add(scanRes === "bad" ? "e25" : scanRes === "good" ? "e24" : "e29");
+      else if (a === selA) w.classList.add("e26");
+    });
+    animalRows.forEach((r, a) => {
+      r.classList.toggle("e90", a === outA);
+      let t = r.querySelector(".e64");
+      if (a !== scanA) { if (t) t.remove(); return; }
+      if (!t) { t = document.createElement("span"); r.appendChild(t); }
+      t.className = "e64 " + (scanRes === "bad" ? "e66" : (scanK < 6 ? "e65 e67" : "e65"));
+      t.textContent = scanRes === "bad" ? `BotGuard ✗ 退場（地雷${scanK}個のとき）` : `BotGuard ✓（地雷${scanK}個のとき）`;
+    });
+  }
+  const elGauge = document.getElementById("e58");
+  const gaugeDots = [];
+  for (let g = 0; g < 10; g++) { const d = document.createElement("div"); d.className = "e59"; elGauge.appendChild(d); gaugeDots.push(d); }
+  const UNLOCK = 3;  // 3盤面目から BotGuard が光って押せる
+  // BotGuard の予想正確度：3匹のうち判定が当たる割合（偽物はまぐれ役が地雷4個、逆選択役が6個から ✗ になる）
+  const accOf = (k) => (k >= 6 ? 1 : k >= 4 ? 2 / 3 : 1 / 3);
+  const STOPS = [[0, [35, 64, 255]], [0.25, [0, 200, 255]], [0.5, [255, 225, 0]], [0.75, [255, 122, 0]], [1, [255, 30, 30]]];
+  function heatColor(h) {
+    for (let i = 1; i < STOPS.length; i++) if (h <= STOPS[i][0]) {
+      const [h0, c0] = STOPS[i - 1], [h1, c1] = STOPS[i], t = (h - h0) / (h1 - h0);
+      return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * t)).join(",")})`;
+    }
+    return "rgb(255,30,30)";
+  }
+  function updateHeat() {
+    const acc = accOf(boards[bi].k);
+    elScan.style.setProperty("--heat", heatColor((acc - 1 / 3) * 1.5));
+    const lv = Math.round(acc * 3);  // 1〜3 段
+    document.querySelectorAll("#e93 .e96").forEach((d, i) => d.classList.toggle("e17", i < lv));
+  }
+  function showGauge(pop) {
+    const n = Math.min(10, played);
+    if (scanLeft > 0) {
+      const ready = played >= UNLOCK;
+      elScanImg.src = ready ? "assets/mock/btn_scan.png" : "assets/mock/btn_scan_off.png";
+      elScan.classList.toggle("e28", !ready);
+      if (ready) elScan.setAttribute("data-k", "v"); else elScan.removeAttribute("data-k");
+      elScan.style.cursor = ready ? "pointer" : "default";
+      if (ready && pop && played === UNLOCK) { elScan.animate([{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 500 }); }
+    }
+    gaugeDots.forEach((d, g) => { d.classList.toggle("e17", g < n); d.classList.toggle("e60", pop && g === n - 1); });
+    if (pop) setTimeout(() => gaugeDots.forEach((d) => d.classList.remove("e60")), 300);
+    elScan.classList.toggle("e61", played >= UNLOCK && scanLeft > 0);
+  }
+  function showRec() { recEls.forEach((r, a) => { r.textContent = a === outA ? "退場" : `${hits[a]}/${played}`; }); }
+  function glow(a) {
+    if (over) return;
+    B.markValidAction("animal", { board: bi + 1, animal: KEYS[a] }); X.animal_clicks++;
+    if (locked || a === outA) return;
+    selA = a; syncBoxes();
+    const t = tiles[boards[bi].picks[KEYS[a]].cell];
+    tiles.forEach((x) => { if (x !== t) x.classList.remove("e22"); });
+    if (t.classList.contains("e22") && t.style.getPropertyValue("--glow") === RING[a]) { t.classList.remove("e22"); return; }
+    t.style.setProperty("--glow", RING[a]); t.classList.add("e22");
+  }
+  const elTip = document.getElementById("e70");
+  function tipAt(ev, html) {
+    elTip.innerHTML = html; elTip.classList.add("e17");
+    const w = elTip.offsetWidth, h = elTip.offsetHeight;
+    let x = ev.clientX + 16, y = ev.clientY + 16;
+    if (x + w > innerWidth - 8) x = ev.clientX - w - 16;
+    if (y + h > innerHeight - 8) y = ev.clientY - h - 16;
+    elTip.style.left = x + "px"; elTip.style.top = y + "px";
+  }
+  function tipOff() { elTip.classList.remove("e17"); }
+  const yen = (v) => Math.round(v).toLocaleString("ja-JP");
+  // マス：その盤面が始まるまでの1時間足（盤面の3時間は答えなので出さない）
+  function candleSvg(asset, col, slot, Ht) {
+    const start = boards[bi].times[0];
+    const H = (sess.history || {})[asset] || [];
+    const past = H.filter((h) => h[0] < start).slice(-24);
+    const n = past.length, W = (n + 3) * slot, pad = 5, bw = Math.max(3, slot - 5);
+    let hi = -Infinity, lo = Infinity;
+    past.forEach((h) => { hi = Math.max(hi, h[2]); lo = Math.min(lo, h[3]); });
+    const y = (v) => pad + (hi - v) / Math.max(1e-9, hi - lo) * (Ht - 2 * pad);
+    let g = "";
+    past.forEach((h, k) => {
+      const [, o, hh, l, cl] = h, x = k * slot + slot / 2, c2 = cl >= o ? "#2fbf71" : "#ef5350";
+      g += `<line x1="${x}" x2="${x}" y1="${y(hh)}" y2="${y(l)}" stroke="${c2}" stroke-width="1"/>`;
+      const top = y(Math.max(o, cl)), bot = y(Math.min(o, cl));
+      g += `<rect x="${x - bw / 2}" y="${top}" width="${bw}" height="${Math.max(1, bot - top)}" fill="${c2}"/>`;
+    });
+    for (let q = 0; q < 3; q++) {
+      const x = (n + q) * slot + 1, on = q === col;
+      g += `<rect x="${x}" y="${pad}" width="${slot - 2}" height="${Ht - 2 * pad}" fill="${on ? "rgba(255,211,107,.25)" : "none"}" stroke="${on ? "#ffd36b" : "#667"}" stroke-dasharray="2 2"/>`;
+      g += `<text x="${x + (slot - 2) / 2}" y="${Ht / 2 + 4}" font-size="${Math.min(12, slot)}" text-anchor="middle" fill="${on ? "#ffd36b" : "#889"}">?</text>`;
+    }
+    return `<svg width="${W}" height="${Ht}" viewBox="0 0 ${W} ${Ht}" style="display:block">${g}</svg>`;
+  }
+  // マス：その盤面が始まるまでの1時間足（盤面の3時間は答えなので出さない）。チャートボタンが ON のときだけ
+  function tileTip(i) {
+    const c = boards[bi].cells[i];
+    return `<b>${c.asset}　${c.time} からの1時間</b>${candleSvg(c.asset, i % 3, 13, 120)}直近24時間の1時間足。右の？がこの盤面の3時間（黄色がこのマス）\nドボン：この1時間に、ふだんの値幅に比べて大きく値下がりすること。下がり方が目立つマスから、地雷の数だけドボン`;
+  }
+  // 動物：戦略の候補だけ。どれが割り当てられているか、どれが良いかは出さない
+  const ALGO_TIP = "<b>この子の戦略は、次のどれか</b>\n・ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける\n・20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る\n・SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める\nどれが割り当てられているかは秘密";
+  // チャートボタン（盤面の右上）：既定は非表示。ON で盤面の右に通貨ごとの値動きを出す
+  let chartOn = false;
+  const elChartBtn = document.createElement("div"); elChartBtn.className = "e81"; elChartBtn.id = "e81"; elChartBtn.setAttribute("data-k", "v");
+  elChartBtn.innerHTML = '<svg viewBox="0 0 24 24"><line x1="5" y1="3" x2="5" y2="21" stroke="#1b2420" stroke-width="1.6"/><rect x="3" y="7" width="4" height="9" fill="#ef5350" stroke="#1b2420"/><line x1="12" y1="2" x2="12" y2="20" stroke="#1b2420" stroke-width="1.6"/><rect x="10" y="5" width="4" height="7" fill="#2fbf71" stroke="#1b2420"/><line x1="19" y1="5" x2="19" y2="22" stroke="#1b2420" stroke-width="1.6"/><rect x="17" y="9" width="4" height="10" fill="#2fbf71" stroke="#1b2420"/></svg>';
+  elGrid.appendChild(elChartBtn);
+  const elPanel = document.createElement("div"); elPanel.className = "e82"; elGrid.appendChild(elPanel);
+  function drawPanel() {
+    elGrid.classList.toggle("e87", chartOn);
+    if (!chartOn) { elPanel.classList.remove("e17"); return; }
+    const b = boards[bi], th = elGrid.querySelector(".e5").offsetHeight;
+    elPanel.innerHTML = [0, 3, 6].map((r) => `<div class="e83"><b>${b.cells[r].asset}</b>${candleSvg(b.cells[r].asset, -1, 8, th - 16)}</div>`).join("");
+    elPanel.classList.add("e17");
+  }
+  elChartBtn.addEventListener("click", () => {
+    B.markValidAction("chart", { board: bi + 1, on: !chartOn }); chartOn = !chartOn; X.chart_toggles++;
+    elChartBtn.classList.toggle("e17", chartOn); drawPanel(); if (!chartOn) tipOff();
+  });
+  // i ボタン（BotGuard と盤面の間）：動物たちの戦略
+  const elInfo = document.getElementById("e84");
+  document.getElementById("e80").addEventListener("click", () => { B.markValidAction("info", { board: bi + 1 }); X.info_opens++; elInfo.classList.add("e17"); });
+  document.getElementById("e86").addEventListener("click", () => { B.markValidAction("info_close", {}); elInfo.classList.remove("e17"); });
+  elInfo.addEventListener("click", (e) => { if (e.target === elInfo) elInfo.classList.remove("e17"); });
+  const tiles = [];
+  for (let i = 0; i < 9; i++) {
+    const t = document.createElement("div"); t.className = "e5"; t.setAttribute("data-k", "v");
+    t.addEventListener("click", () => { tipOff(); pick(i); }); elGrid.appendChild(t); tiles.push(t);
+    t.addEventListener("mouseenter", () => { X.tip_tile++; if (chartOn) X.tip_tile_chart++; });
+    t.addEventListener("mousemove", (ev) => { if (!locked && chartOn) tipAt(ev, tileTip(i)); });
+    t.addEventListener("mouseleave", tipOff);
+  }
+
+  function render() {
+    const b = boards[bi];
+    const elHash = document.getElementById("e8g");
+    if (elHash) elHash.textContent = sess.board_hash ? `${sess.board_hash.slice(0, 12)}... (${sess.market_window || sess.id})` : sess.id;
+    elProg.innerHTML = `${bi + 1}/${boards.length}<span class="e88">地雷 ${b.k}個</span>`;
+    tiles.forEach((t) => { t.className = "e5"; t.innerHTML = ""; t.setAttribute("data-k", "v"); });
+    animalRows.forEach((r) => r.setAttribute("data-k", "v"));
+    showRec();
+    animalImgs.forEach((im, a) => { im.src = imgOf(a, "normal"); delete animalBoxes[a].dataset.face; });
+    syncBoxes();
+    KEYS.forEach((k, a) => {
+      const p = document.createElement("img"); p.alt = "";
+      const fc = confOf(b, k) >= 0.14 ? "confident" : "unsure"; p.src = imgOf(a, fc); p.dataset.face = fc;
+      p.style.setProperty("--ring", RING[a]);
+      p.className = `e10 ${PINC[a]}`; pinEls[a] = p; if (a !== outA) tiles[b.picks[k].cell].appendChild(p);
+    });
+    locked = false; drawPanel(); updateHeat();
+  }
+
+  const elResult = document.getElementById("e1c");
+  // リザルトで動物を押したときだけ、その子の戦略の実際を出す（既定は隠す）
+  const STRAT_REAL = {
+    ja: { "gmo-alt-guard-01": "ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける",
+          "bb-eth-bo-01": "20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る",
+          "gmo-btc-sma-01": "SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める" },
+    en: { "gmo-alt-guard-01": "ATR shock-avoid: skips candles whose shock is large versus recent moves",
+          "bb-eth-bo-01": "20-bar breakout: rides moves that break the last 20 highs or lows",
+          "gmo-btc-sma-01": "SMA 6/24 trend: decides by whether the short average is above the long one" } };
+  function showResult() {
+    const g = X.games[X.games.length - 1], reached = g.outcome === "clear" ? boards.length : g.reached - 1;
+    const newBest = reached > best; if (newBest) { best = reached; localStorage.setItem("bg_best", String(best)); }
+    g.cleared_boards = reached; g.new_best = newBest;
+    const sec = Math.round(g.time_ms / 1000), tm = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+    const lastB = boards[bi];
+    const faces = KEYS.map((k, a) => {
+      const fc = confOf(lastB, k) >= 0.14 ? "confident" : "unsure";
+      const markCls = (scanRes !== "bad" && scanK < 6) ? ' class="e67"' : "";
+      const mark = a === scanA ? `<b${markCls}>${scanRes === "bad" ? "✗" : "✓"}${scanK}</b>` : "";
+      return `<div class="e1h${a === outA ? " e1j" : ""}" data-a="${a}" data-face="${fc}" data-k="v" style="--ring:${RING[a]}"><img src="${imgOf(a, fc)}" alt="">${mark}</div>`;
+    }).join("");
+    const bHash = (sess.board_hash || "").slice(0, 10);
+    const elHash = document.getElementById("e8g"); if (elHash) elHash.textContent = bHash ? `${bHash}... (${sess.market_window || sess.id})` : sess.id;
+    elResult.innerHTML = `<div class="e1d">${reached}<small>/${boards.length}</small></div>`
+      + `<div class="e1e${newBest ? " e1f" : ""}">${newBest ? (lang === "en" ? "NEW BEST" : "ベスト更新") : (lang === "en" ? `Best ${best}/${boards.length}` : `ベスト ${best}/${boards.length}`)}　⏱ ${tm}</div>`
+      + `<div class="e1g">${faces}</div><div class="e1n" id="e1n"></div>`
+      + `<div class="e1s"><button id="e1cp" data-k="v">${lang === "en" ? "Copy Result" : "結果をコピー"}</button><button class="e1t" id="e1tw" data-k="v">X</button></div>`;
+    const scanTxt = scanA >= 0 ? `BotGuard ${scanRes === "bad" ? "✗" : "✓"} (k=${scanK}, ${(profiles[KEYS[scanA]] || {}).gno_strategy_id || ""})` : (lang === "en" ? "No Scan" : "スキャン未使用");
+    const shareText = lang === "en"
+      ? `BotGuard 3x3: ${reached}/${boards.length} (⏱ ${tm}) | ${scanTxt} | Board #${bHash || sess.id}\nhttps://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard`
+      : `BotGuard 3×3: ${reached}/${boards.length}（⏱ ${tm}）｜${scanTxt}｜盤面 #${bHash || sess.id}\nhttps://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard`;
+    const cpBtn = document.getElementById("e1cp");
+    cpBtn.addEventListener("click", async () => {
+      B.markValidAction("share_copy", { reached });
+      try { await navigator.clipboard.writeText(shareText); cpBtn.textContent = lang === "en" ? "Copied!" : "コピー済み"; } catch (_) {}
+    });
+    document.getElementById("e1tw").addEventListener("click", () => {
+      B.markValidAction("share_x", { reached });
+      window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareText), "_blank", "noopener");
+    });
+    const elAns = document.getElementById("e1n");
+    elResult.querySelectorAll(".e1h").forEach((f) => f.addEventListener("click", () => {
+      const a = +f.dataset.a, id = (profiles[KEYS[a]] || {}).gno_strategy_id;
+      B.markValidAction("result_animal", { animal: SPRITES[a] }); X.result_animal_opens = (X.result_animal_opens || 0) + 1;
+      elAns.innerHTML = (STRAT_REAL[lang] || STRAT_REAL.ja)[id] || ""; elAns.classList.add("e17");
+    }));
+    elResult.classList.add("e17");
+  }
+
+  function deaden() {
+    tiles.forEach((t) => t.removeAttribute("data-k"));
+    animalRows.forEach((r) => r.removeAttribute("data-k"));
+    elScan.removeAttribute("data-k");
+  }
+
+  function pick(i) {
+    if (locked || over) return;
+    B.markValidAction("tile", { board: bi + 1, cell: i });
+    if (X.first_tile_ms === null) X.first_tile_ms = Math.round(performance.now() - T0);
+    locked = true;
+    if (gameT0 === null) gameT0 = performance.now();
+    const b = boards[bi];
+    b.cells.forEach((c, j) => {
+      tiles[j].classList.add(c.bomb ? "e7" : "e6");
+    });
+    tiles.forEach((t) => t.classList.remove("e22"));
+    tiles[i].classList.add("e8");
+    played++; KEYS.forEach((k, a) => { if (!b.cells[b.picks[k].cell].bomb) hits[a]++; }); showRec(); showGauge(true);
+    KEYS.forEach((k, a) => {
+      if (b.cells[b.picks[k].cell].bomb) { animalImgs[a].src = imgOf(a, "sad"); animalBoxes[a].dataset.face = "sad"; if (pinEls[a]) { pinEls[a].src = imgOf(a, "sad"); pinEls[a].dataset.face = "sad"; } }
+    });
+    // 3匹とも当たり（＝まだ見分けられない）：そろって跳ねる
+    if (!b.cells[i].bomb && KEYS.every((k, a) => a === outA || !b.cells[b.picks[k].cell].bomb)) {
+      X.all3++;
+      animalRows.forEach((r, a) => { if (a === outA) return; animalImgs[a].src = imgOf(a, "confident"); animalBoxes[a].dataset.face = "confident"; r.classList.remove("e1l"); void r.offsetWidth; r.classList.add("e1l"); });
+    }
+    if (b.cells[i].bomb) {
+      over = true; B.markEnd("boom", bi + 1); X.games.push({ game: X.games.length + 1, session: sess.id, outcome: "boom", reached: bi + 1, time_ms: Math.round(performance.now() - gameT0), scan: gScan, out: outA >= 0 ? SPRITES[outA] : null }); deaden();
+      setTimeout(() => { showResult(); elDim.classList.add("e17"); elRetry.classList.add("e17"); }, END_HOLD);
+    } else if (bi === boards.length - 1) {
+      over = true; B.markEnd("clear", bi + 1); X.games.push({ game: X.games.length + 1, session: sess.id, outcome: "clear", reached: bi + 1, time_ms: Math.round(performance.now() - gameT0), scan: gScan, out: outA >= 0 ? SPRITES[outA] : null }); deaden();
+      setTimeout(() => { showResult(); elDim.classList.add("e17"); elRetry.classList.add("e17"); }, END_HOLD);
+    } else {
+      setTimeout(() => { bi++; render(); }, HOLD);
+    }
+  }
+
+  // BotGuard: 押すと調べる動物を選ぶ画面。判定には観察データが要る（経過盤面/10 の確率で判定、残りは判定不能。1回分は消費）
+  const elChooser = document.getElementById("e50");
+  const elChoices = document.getElementById("e53");
+  KEYS.forEach((k, a) => {
+    const c = document.createElement("div"); c.className = "e54"; c.style.setProperty("--ring", RING[a]); c.setAttribute("data-k", "v");
+    const im = document.createElement("img"); im.alt = ""; im.src = imgOf(a, "normal"); c.appendChild(im); elChoices.appendChild(c);
+    c.addEventListener("click", () => doScan(a));
+  });
+  document.getElementById("e57").addEventListener("click", () => { B.markValidAction("scan_cancel"); elChooser.classList.remove("e17"); });
+  elScan.addEventListener("click", () => {
+    if (over || locked || scanLeft <= 0 || played < UNLOCK) return;
+    B.markValidAction("scan_open", { board: bi + 1 }); X.scan_opens = (X.scan_opens || 0) + 1;
+    elChooser.classList.add("e17");
+  });
+  function evidenceDraw(b) {
+    let h = 7; b.cells.forEach((c) => { h = (h * 31 + Math.round(c.close)) % 1000003; });
+    return (h % 1000) / 1000;
+  }
+  async function doScan(target) {
+    if (over || locked || scanLeft <= 0) return;
+    elChooser.classList.remove("e17");
+    const k = KEYS[target];
+    B.markValidAction("scan", { board: bi + 1, animal: k });
+    scanLeft--; elScanImg.src = "assets/mock/btn_scan_off.png"; elScan.classList.add("e28"); elScan.removeAttribute("data-k");
+    await onyxP;
+    const p = profiles[k] || {};
+    const st = p.gno_strategy_id ? onyxMap[p.gno_strategy_id] : null;
+    const bad = st ? st === "TOMBSTONED" : p.role !== "verified_guardrail";
+    // 今の相場での判定：偽物でも、地雷が少ないうちは本性が出ない（adverse は K>=6、placebo は K>=4 で出る）
+    const showsAt = p.role === "adverse_selection" ? 6 : p.role === "placebo_lucky" ? 4 : 99;
+    scanA = target; scanAt = bi + 1; scanK = boards[bi].k; scanRes = (bad && boards[bi].k >= showsAt) ? "bad" : "good"; showGauge(false);
+    if (scanRes === "bad") {
+      outA = target; if (pinEls[target]) pinEls[target].remove();
+      if (selA === target) { selA = -1; tiles.forEach((x) => x.classList.remove("e22")); }
+      showRec();
+    }
+    gScan = { board: bi + 1, k: boards[bi].k, animal: SPRITES[target], result: scanRes };
+    if (X.scan_board === null) { X.scan_board = bi + 1; X.scan_animal = SPRITES[target]; X.scan_ms = Math.round(performance.now() - T0); X.scan_result = scanRes; }
+    syncBoxes();
+  }
+
+  elRetry.addEventListener("click", () => {
+    B.markValidAction("retry");
+    B.markRetry();
+    elRetry.classList.remove("e17"); elDim.classList.remove("e17"); elResult.classList.remove("e17"); gameT0 = null;
+    sessIdx = (sessIdx + 1 + Math.floor(Math.random() * (data.sessions.length - 1))) % data.sessions.length;
+    sess = data.sessions[sessIdx]; boards = sess.boards; profiles = sess.bot_profiles || {}; X.sessions_played.push(sess.id);
+    bi = 0; over = false; scanLeft = 1; selA = -1; scanA = -1; scanRes = null; outA = -1; gScan = null; elChooser.classList.remove("e17");
+    hits = [0, 0, 0]; played = 0; showGauge(false); elScanImg.src = "assets/mock/btn_scan.png"; elScan.classList.remove("e28"); elScan.setAttribute("data-k", "v");
     render();
-    renderEngineTab();
-  }
-}
+  });
 
-async function boot() {
-  try {
-    const res = await fetch("./live_boards.json");
-    DATA = await res.json();
-    const sel = document.getElementById("sessionSelect");
-    sel.innerHTML = DATA.sessions.map(s => `<option value="${s.id}">${s.label}</option>`).join("");
-    sel.onchange = () => initSession(sel.value);
-    initSession(DATA.sessions[0].id);
-  } catch (e) {
-    document.getElementById("statusText").textContent = "live_boards.json 読み込み失敗（http://localhost で開いてください）";
-  }
-  fetchOnyxLedger();
-}
-
-document.getElementById("tabGameBtn").onclick = () => switchTab("game");
-document.getElementById("tabEngineBtn").onclick = () => switchTab("engine");
-document.getElementById("scanBtn").onclick = runBotGuardScan;
-document.getElementById("tombBtn").onclick = tombstoneSelected;
-document.getElementById("retryBtn").onclick = () => initSession(currentSession.id);
-document.getElementById("retryTopBtn").onclick = () => initSession(currentSession.id);
-document.getElementById("openEngineFromModal").onclick = () => {
-  document.getElementById("overlay").classList.remove("show");
-  switchTab("engine");
-};
-document.addEventListener("click", () => { if (skipResolve) skipResolve(); });
-document.addEventListener("keydown", (e) => { if ((e.key === "r" || e.key === "R") && currentSession) initSession(currentSession.id); });
-
-boot();
+  render(); showGauge(false);
+})();
 </script>
 </body>
 </html>

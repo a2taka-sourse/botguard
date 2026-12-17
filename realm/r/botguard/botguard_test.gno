@@ -16,6 +16,13 @@ func resetState() {
 	botAgent = ""
 	strategies = make(map[string]*StrategyRecord)
 	strategyIDs = nil
+	boardCommits = make(map[string]*BoardCommit)
+	boardCommitIDs = nil
+	totalRuns = 0
+	totalClears = 0
+	totalClearedSum = 0
+	scanBuckets = make(map[int]*ScanBucket)
+	trapKills = make(map[string]int)
 }
 
 func assertPanicsWith(t *testing.T, expected string, fn func()) {
@@ -124,4 +131,34 @@ func TestSecurityGuardsRejectUnauthorizedAndPolicyViolations(cur realm, t *testi
 	assertPanicsWith(t, "notional exceeds per-trade cap", func() {
 		RecordExecution(cross(cur), "strat-sec", "gmo_coin", 15000, 0)
 	})
+}
+
+func TestBoardCommitAndRunTelemetry(cur realm, t *testing.T) {
+	resetState()
+
+	testing.SetRealm(testing.NewUserRealm(ownerAddr))
+	InitRoles(cross(cur), agentAddr)
+	PreRegister(cross(cur), "bb-eth-bo-01", "bitbank ETH 1H 20H Breakout", "cmp_bo", "bitbank", 10000, 3000)
+
+	testing.SetRealm(testing.NewUserRealm(agentAddr))
+	CommitBoardSession(cross(cur), "latest", "deadbeef0123456789abcdef", "12/08 00:00..12/12 12:00")
+
+	testing.SetRealm(testing.NewUserRealm(attackerAddr))
+	if got := SubmitRun(cross(cur), "latest", 24, 6, "bb-eth-bo-01", "bb-eth-bo-01"); got != "RECORDED" {
+		t.Fatalf("expected RECORDED, got %s", got)
+	}
+	if got := SubmitRun(cross(cur), "latest", 36, 6, "gmo-alt-guard-01", ""); got != "RECORDED" {
+		t.Fatalf("expected RECORDED, got %s", got)
+	}
+
+	out := Render("")
+	if !strings.Contains(out, "Live Board Commitments") || !strings.Contains(out, "deadbeef01234567") {
+		t.Fatalf("missing board commitment in Render:\n%s", out)
+	}
+	if !strings.Contains(out, "Total Runs: **2**") || !strings.Contains(out, "Full Clears (36/36): **1**") {
+		t.Fatalf("missing run telemetry in Render:\n%s", out)
+	}
+	if !strings.Contains(out, "| `bb-eth-bo-01` | 1 |") {
+		t.Fatalf("missing tombstone trap count in Render:\n%s", out)
+	}
 }
