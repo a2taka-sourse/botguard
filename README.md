@@ -1,7 +1,14 @@
-# BotGuard — On-Chain Strategy Gate, Circuit Breaker, Tombstone Ledger & Live-Market 3x3 Audit Game
+# BotGuard — On-Chain Strategy Gate, Exit-Fragility Audit & Live-Market 3x3 Game
 
-**Live Deployment on Gno.land Onyx Testnet (`onyx-1`):**
-`https://latest.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/botguard`
+- **Live Demo (GitHub Pages)**: `https://a2taka-sourse.github.io/botguard/`
+- **Live Gno.land Onyx Testnet Realm (`v2` — Plan A Exit Audit + Tombstone Ledger)**: `https://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard`
+- **Live Async Board & Exit-Audit API (Render)**: `https://botguard-live-boards.onrender.com/audit` (`/health`, `/boards`, `/audit`)
+
+## Plan A: Standby Exit-Fragility Ledger & Type A vs. Type B Triage
+
+Instead of trying to predict crashes with blind auto-trading, BotGuard v2 logs peacetime exit fragility on-chain (`RecordExitFragility`: redemption headroom, orderbook depth, hidden cross-asset correlation `> 0.70`, structural health) and fires deterministic binary triage (`EvaluateForcedFlow`) only when **Forced Flow** overlaps:
+- **Type A (`TYPE_A_HEADLINE_PSEUDO`)**: Headline overreaction where exit depth and structural health absorb forced supply — no false halt.
+- **Type B (`TYPE_B_STRUCTURAL_FATAL`)**: Forced flow overwhelms narrow exit depth, depleted redemption headroom, or `hidden_corr > 0.70` exit crunch — automatically transitions linked `LIVE` strategies to `HALTED`.
 
 ## What BotGuard Solves
 
