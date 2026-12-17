@@ -222,16 +222,8 @@ body[data-lay="C"] { --panel-x: 11vmin; }
 .e14 img { width: 100%; display: block; }
 .e15 { position: absolute; left: 50%; top: 1.6vmin; transform: translateX(-50%); z-index: 5;
        display: flex; flex-direction: column; align-items: center; gap: .7vmin; pointer-events: none; width: min(56vmin, 84vw); }
-.e15-zones { display: flex; align-items: flex-end; gap: 3px; width: 100%; height: 3.2vmin; min-height: 22px; }
-.e15-z { position: relative; display: flex; align-items: flex-end; overflow: hidden;
-       border-radius: .65vmin .65vmin .25vmin .25vmin;
-       background: rgba(24, 38, 20, 0.44); border: .22vmin solid rgba(255, 253, 245, 0.85);
-       box-shadow: 0 .25vmin .6vmin rgba(0,0,0,.22); transition: transform .2s ease, border-color .2s ease; }
-.e15-z.cur { border-color: #fff; box-shadow: 0 0 0 .25vmin rgba(255, 253, 245, 0.95), 0 .35vmin .9vmin rgba(0,0,0,.32); }
-.e15-zf { height: 100%; background: var(--zc, #2fbf71); transition: width .28s ease; }
-.e15-zl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-       font-size: clamp(9px, 1.35vmin, 13px); font-weight: 900; color: #fff;
-       text-shadow: 0 1px 2px rgba(0,0,0,.78); line-height: 1; }
+.e15-curve { width: 100%; height: 3.6vmin; min-height: 26px; display: block;
+       filter: drop-shadow(0 .28vmin .6vmin rgba(0,0,0,.28)); }
 .e15-meta { display: flex; align-items: center; justify-content: center; gap: 1.4vmin; flex-wrap: nowrap; }
 .e15-pill { padding: .35vmin 1.4vmin; border-radius: 999px; background: rgba(255, 253, 245, 0.94);
        border: .28vmin solid #2b4a1f; color: #1f2d1b; font-size: clamp(13px, 2.3vmin, 22px);
@@ -927,28 +919,62 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     if (elHash) elHash.textContent = sess.board_hash ? `${sess.board_hash.slice(0, 12)}... (${sess.market_window || sess.id})` : sess.id;
     function renderProgress() {
       const bb = boards[bi];
-      const ZCOL = { 1: "#2fbf71", 2: "#65c938", 3: "#c9d420", 4: "#f5b800", 5: "#ff8c00", 6: "#f2571a", 7: "#e02424", 8: "#991b1b" };
+      // [vivid achieved color, darkened unachieved color, legible text color on ivory pill]
+      const ZPAL = {
+        1: ["#29c76f", "#144d2d", "#15803d"],
+        2: ["#70cf2b", "#2d5212", "#3f7d12"],
+        3: ["#d9cc16", "#57520b", "#8a7a00"],
+        4: ["#f7a600", "#614100", "#b45309"],
+        5: ["#ff6f14", "#662a06", "#c2410c"],
+        6: ["#f03e2f", "#5e1711", "#c81e1e"],
+        7: ["#d91c3c", "#540b18", "#9f1239"],
+        8: ["#9e1446", "#3d081c", "#831843"],
+      };
       const zones = [];
       boards.forEach((bd, idx) => {
         const last = zones[zones.length - 1];
         if (last && last.k === bd.k) { last.end = idx; last.len++; }
         else zones.push({ k: bd.k, start: idx, end: idx, len: 1 });
       });
-      let curRem = 0;
-      const zHtml = zones.map((z, zi) => {
-        const isCur = bi >= z.start && bi <= z.end;
-        const done = bi > z.end ? 100 : bi < z.start ? 0 : Math.round(((bi - z.start + 1) / z.len) * 100);
-        if (isCur) curRem = z.end - bi;
-        const hPct = Math.round(42 + (zi / Math.max(1, zones.length - 1)) * 58);
-        const col = ZCOL[z.k] || "#dc2626";
-        return `<div class="e15-z${isCur ? " cur" : ""}" style="flex:${z.len};height:${hPct}%;--zc:${col}"><div class="e15-zf" style="width:${done}%"></div><span class="e15-zl">${z.k}</span></div>`;
-      }).join("");
+      const W = 360, H = 34, total = Math.max(1, boards.length);
+      const progX = ((bi + 1) / total) * W;
+      // Smooth curved crescendo wedge (low on left, sweeping concave curve rising to top-right)
+      const curvePath = `M 2,${H - 2} L ${W - 2},${H - 2} L ${W - 2},3 Q ${Math.round(W * 0.45)},${Math.round(H * 0.72)} 2,${Math.round(H * 0.72)} Z`;
+
+      let darkRects = "", vividRects = "", divLines = "", labels = "";
+      zones.forEach((z, zi) => {
+        const x0 = (z.start / total) * W;
+        const zw = (z.len / total) * W;
+        const [vivid, dark] = ZPAL[z.k] || ["#e02424", "#590e0e", "#b91c1c"];
+        darkRects += `<rect x="${x0.toFixed(1)}" y="0" width="${(zw + 0.5).toFixed(1)}" height="${H}" fill="${dark}"/>`;
+        vividRects += `<rect x="${x0.toFixed(1)}" y="0" width="${(zw + 0.5).toFixed(1)}" height="${H}" fill="${vivid}"/>`;
+        if (zi > 0) {
+          divLines += `<line x1="${x0.toFixed(1)}" y1="0" x2="${x0.toFixed(1)}" y2="${H}" stroke="rgba(255,253,245,0.5)" stroke-width="1"/>`;
+        }
+        const cx = x0 + zw / 2;
+        labels += `<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="10" font-weight="900" fill="#fff" style="text-shadow:0 1px 2px rgba(0,0,0,.8)">${z.k}</text>`;
+      });
+
+      const curPal = ZPAL[bb.k] || ["#e02424", "#590e0e", "#b91c1c"];
+      const [curVivid, , curText] = curPal;
+      const svg = `<svg class="e15-curve" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`
+        + `<defs>`
+        + `<clipPath id="bg-cresc"><path d="${curvePath}"/></clipPath>`
+        + `<clipPath id="bg-done"><rect x="0" y="0" width="${progX.toFixed(1)}" height="${H}"/></clipPath>`
+        + `</defs>`
+        + `<g clip-path="url(#bg-cresc)">`
+        + darkRects
+        + `<g clip-path="url(#bg-done)">${vividRects}</g>`
+        + divLines
+        + `</g>`
+        + `<path d="${curvePath}" fill="none" stroke="rgba(255,253,245,0.92)" stroke-width="1.8" stroke-linejoin="round"/>`
+        + labels
+        + `</svg>`;
+
       const mineLbl = lang === "en" ? `${bb.k} Mine${bb.k > 1 ? "s" : ""}` : jt("hud_mines", "地雷 {k}個", { k: bb.k });
-      const nextLbl = curRem > 0
-        ? (lang === "en" ? ` (${curRem} left in zone)` : `（あと${curRem}盤面）`)
-        : (bi < boards.length - 1 ? (lang === "en" ? " (next +1!)" : "（次で増加!）") : (lang === "en" ? " (FINAL)" : "（最終盤面）"));
-      elProg.innerHTML = `<div class="e15-zones">${zHtml}</div>`
-        + `<div class="e15-meta"><span class="e15-pill">${bi + 1} / ${boards.length}</span><span class="e15-pill mine">${mineLbl}${nextLbl}</span></div>`;
+      const pillStyle = `style="color:${curText};border-color:${curVivid}"`;
+      elProg.innerHTML = svg
+        + `<div class="e15-meta"><span class="e15-pill" ${pillStyle}>${bi + 1} / ${boards.length}</span><span class="e15-pill" ${pillStyle}>${mineLbl}</span></div>`;
     }
     window._renderProgress = renderProgress;
     renderProgress();
