@@ -222,16 +222,16 @@ body[data-lay="C"] { --panel-x: 11vmin; }
 .e14 img { width: 100%; display: block; }
 .e15 { position: absolute; left: 50%; top: 1.6vmin; transform: translateX(-50%); z-index: 5;
        display: flex; flex-direction: column; align-items: center; gap: .7vmin; pointer-events: none; width: min(56vmin, 84vw); }
-.e15-bar { position: relative; width: 100%; height: 1.5vmin; min-height: 10px; border-radius: 999px;
-       background: rgba(25, 38, 22, 0.45); border: .28vmin solid rgba(255, 253, 245, 0.92);
-       box-shadow: 0 .3vmin .8vmin rgba(0,0,0,.28); overflow: visible; }
-.e15-fill { height: 100%; width: 3%; border-radius: 999px;
-       background: linear-gradient(90deg, #2fbf71 0%, #f5c400 45%, #ff7a00 75%, #e02424 100%);
-       transition: width .3s ease; }
-.e15-knob { position: absolute; top: 50%; left: 3%; transform: translate(-50%, -50%);
-       width: 2.3vmin; height: 2.3vmin; min-width: 15px; min-height: 15px; border-radius: 50%;
-       background: #fffdf7; border: .35vmin solid #1f2d1b; box-shadow: 0 .2vmin .6vmin rgba(0,0,0,.35);
-       transition: left .3s ease; }
+.e15-zones { display: flex; align-items: flex-end; gap: 3px; width: 100%; height: 3.2vmin; min-height: 22px; }
+.e15-z { position: relative; display: flex; align-items: flex-end; overflow: hidden;
+       border-radius: .65vmin .65vmin .25vmin .25vmin;
+       background: rgba(24, 38, 20, 0.44); border: .22vmin solid rgba(255, 253, 245, 0.85);
+       box-shadow: 0 .25vmin .6vmin rgba(0,0,0,.22); transition: transform .2s ease, border-color .2s ease; }
+.e15-z.cur { border-color: #fff; box-shadow: 0 0 0 .25vmin rgba(255, 253, 245, 0.95), 0 .35vmin .9vmin rgba(0,0,0,.32); }
+.e15-zf { height: 100%; background: var(--zc, #2fbf71); transition: width .28s ease; }
+.e15-zl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+       font-size: clamp(9px, 1.35vmin, 13px); font-weight: 900; color: #fff;
+       text-shadow: 0 1px 2px rgba(0,0,0,.78); line-height: 1; }
 .e15-meta { display: flex; align-items: center; justify-content: center; gap: 1.4vmin; flex-wrap: nowrap; }
 .e15-pill { padding: .35vmin 1.4vmin; border-radius: 999px; background: rgba(255, 253, 245, 0.94);
        border: .28vmin solid #2b4a1f; color: #1f2d1b; font-size: clamp(13px, 2.3vmin, 22px);
@@ -927,10 +927,28 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     if (elHash) elHash.textContent = sess.board_hash ? `${sess.board_hash.slice(0, 12)}... (${sess.market_window || sess.id})` : sess.id;
     function renderProgress() {
       const bb = boards[bi];
-      const pct = Math.max(2, Math.min(100, ((bi + 1) / boards.length) * 100));
+      const ZCOL = { 1: "#2fbf71", 2: "#65c938", 3: "#c9d420", 4: "#f5b800", 5: "#ff8c00", 6: "#f2571a", 7: "#e02424", 8: "#991b1b" };
+      const zones = [];
+      boards.forEach((bd, idx) => {
+        const last = zones[zones.length - 1];
+        if (last && last.k === bd.k) { last.end = idx; last.len++; }
+        else zones.push({ k: bd.k, start: idx, end: idx, len: 1 });
+      });
+      let curRem = 0;
+      const zHtml = zones.map((z, zi) => {
+        const isCur = bi >= z.start && bi <= z.end;
+        const done = bi > z.end ? 100 : bi < z.start ? 0 : Math.round(((bi - z.start + 1) / z.len) * 100);
+        if (isCur) curRem = z.end - bi;
+        const hPct = Math.round(42 + (zi / Math.max(1, zones.length - 1)) * 58);
+        const col = ZCOL[z.k] || "#dc2626";
+        return `<div class="e15-z${isCur ? " cur" : ""}" style="flex:${z.len};height:${hPct}%;--zc:${col}"><div class="e15-zf" style="width:${done}%"></div><span class="e15-zl">${z.k}</span></div>`;
+      }).join("");
       const mineLbl = lang === "en" ? `${bb.k} Mine${bb.k > 1 ? "s" : ""}` : jt("hud_mines", "地雷 {k}個", { k: bb.k });
-      elProg.innerHTML = `<div class="e15-bar"><div class="e15-fill" style="width:${pct}%"></div><div class="e15-knob" style="left:${pct}%"></div></div>`
-        + `<div class="e15-meta"><span class="e15-pill">${bi + 1} / ${boards.length}</span><span class="e15-pill mine">${mineLbl}</span></div>`;
+      const nextLbl = curRem > 0
+        ? (lang === "en" ? ` (${curRem} left in zone)` : `（あと${curRem}盤面）`)
+        : (bi < boards.length - 1 ? (lang === "en" ? " (next +1!)" : "（次で増加!）") : (lang === "en" ? " (FINAL)" : "（最終盤面）"));
+      elProg.innerHTML = `<div class="e15-zones">${zHtml}</div>`
+        + `<div class="e15-meta"><span class="e15-pill">${bi + 1} / ${boards.length}</span><span class="e15-pill mine">${mineLbl}${nextLbl}</span></div>`;
     }
     window._renderProgress = renderProgress;
     renderProgress();
