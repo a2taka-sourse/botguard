@@ -381,6 +381,13 @@ body[data-lay="C"] { --panel-x: 11vmin; }
   }
 }
 
+
+.e83.hov { outline: .45vmin solid #ffd36b; background: rgba(36, 46, 58, .96); }
+.tip-slots { display: flex; gap: 6px; margin-top: 6px; }
+.tip-slot { flex: 1; padding: 6px 8px; border-radius: 8px; text-align: center; font-size: .88em; font-weight: 700;
+  background: rgba(255,255,255,.08); color: #94a3b8; border: 1.5px solid rgba(255,255,255,.12); white-space: nowrap; }
+.tip-slot.on { background: #ffd36b; color: #1b2420; border-color: #fff; font-weight: 900; transform: scale(1.04); }
+
 </style>
 </head>
 <body>
@@ -432,6 +439,13 @@ body[data-lay="C"] { --panel-x: 11vmin; }
 <script>
 (async () => {
   const B = window.__BOTGUARD_BENCH__;
+  let JA = {};
+  try { JA = await (await fetch("copy_ja.json?t=" + Date.now())).json(); } catch (_) {}
+  const jt = (k, fb, vars = {}) => {
+    let v = (JA && typeof JA[k] === "string") ? JA[k] : fb;
+    for (const [rk, rv] of Object.entries(vars)) v = v.replaceAll(`{${rk}}`, String(rv));
+    return v;
+  };
   // 追加の計測（ロガー本体は変えない）: 説明を閉じるまで、最初のマス、スキャンの盤面・対象・時刻
   const X = window.__BG_EXTRA__ = { onboard_ms: null, first_tile_ms: null, scan_board: null, scan_animal: null, scan_ms: null, scan_result: null, animal_clicks: 0, tip_tile: 0, tip_animal: 0, sessions_played: [], info_opens: 0, chart_toggles: 0, tip_tile_chart: 0, layout: null, games: [] };
   // 配置案：?lay=A/B/C（既定 A）
@@ -447,10 +461,10 @@ body[data-lay="C"] { --panel-x: 11vmin; }
   /* 実験用：この1行説明3枚を変えるだけで Sonnet の挙動・速度差を計測できる */
   const SLIDES = {
     ja: [
-      `<div class="ob-vis"><div class="ob-grid"><div class="ob-cell"><img class="ob-tok" style="--ring:#e0302a" src="assets/animals/bear_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#2a3fe0" src="assets/animals/elephant_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#f2c230" src="assets/animals/rabbit_confident.webp" alt=""></div><div class="ob-cell"></div></div></div><div class="ob-copy">3匹はそれぞれの戦略で、地雷のないマスを予想してくれる。どの子がどの戦略かは秘密</div>`,
-      `<div class="ob-copy">BotGuardで1匹の戦略を1回だけ調べられる。✗ が出た子は退場</div>`,
-      `<div class="ob-vis"><div class="ob-demo"><div class="ob-tile safe"><img src="assets/animals/bear_confident.webp" style="background:#9be7a5" alt=""></div><span style="color:#2b6b1c">安全（✓）</span></div><div class="ob-demo"><div class="ob-tile trap"><img src="assets/animals/rabbit_sad.webp" style="background:#ff9a9a;border-color:#f2c230" alt=""></div><span style="color:#b52b1d">地雷（爆弾）</span></div></div><div class="ob-copy">盤面が進むほど地雷が増える。地雷は、その1時間に大きく値下がりしたマス。後半は運任せじゃない。考えていちばん安全なマスを選ぶ勝負</div>`,
-      `<div class="e98"><div class="e99"><span class="e9a"><span class="e9b" style="background:#2340ff">BotGuard</span><span class="e9b" style="background:#ffe100">BotGuard</span><span class="e9b" style="background:#ff1e1e">BotGuard</span></span><span>地雷が増えるほど熱く光る。熱いほど判定が確か</span></div><div class="e99"><span class="e9c" style="font:italic 900 20px Georgia,serif">i</span><span>動物たちの戦略</span></div><div class="e99"><span class="e9c"><svg viewBox="0 0 24 24" width="22" height="22"><line x1="5" y1="3" x2="5" y2="21" stroke="#1b2420" stroke-width="1.6"/><rect x="3" y="7" width="4" height="9" fill="#ef5350" stroke="#1b2420"/><line x1="12" y1="2" x2="12" y2="20" stroke="#1b2420" stroke-width="1.6"/><rect x="10" y="5" width="4" height="7" fill="#2fbf71" stroke="#1b2420"/><line x1="19" y1="5" x2="19" y2="22" stroke="#1b2420" stroke-width="1.6"/><rect x="17" y="9" width="4" height="10" fill="#2fbf71" stroke="#1b2420"/></svg></span><span>マスの値動き</span></div></div>`,
+      `<div class="ob-vis"><div class="ob-grid"><div class="ob-cell"><img class="ob-tok" style="--ring:#e0302a" src="assets/animals/bear_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#2a3fe0" src="assets/animals/elephant_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#f2c230" src="assets/animals/rabbit_confident.webp" alt=""></div><div class="ob-cell"></div></div></div><div class="ob-copy">${jt("slide_1", "3匹はそれぞれの戦略で、地雷のないマスを予想してくれる。どの子がどの戦略かは秘密")}</div>`,
+      `<div class="ob-copy">${jt("slide_2", "BotGuardで1匹の戦略を1回だけ調べられる。✗ が出た子は退場")}</div>`,
+      `<div class="ob-vis"><div class="ob-demo"><div class="ob-tile safe"><img src="assets/animals/bear_confident.webp" style="background:#9be7a5" alt=""></div><span style="color:#2b6b1c">${jt("slide_3_safe", "安全（✓）")}</span></div><div class="ob-demo"><div class="ob-tile trap"><img src="assets/animals/rabbit_sad.webp" style="background:#ff9a9a;border-color:#f2c230" alt=""></div><span style="color:#b52b1d">${jt("slide_3_mine", "地雷（爆弾）")}</span></div></div><div class="ob-copy">${jt("slide_3_body", "盤面が進むほど地雷が増える。地雷は、その1時間に大きく値下がりしたマス。後半は運任せじゃない。考えていちばん安全なマスを選ぶ勝負")}</div>`,
+      `<div class="e98"><div class="e99"><span class="e9a"><span class="e9b" style="background:#2340ff">BotGuard</span><span class="e9b" style="background:#ffe100">BotGuard</span><span class="e9b" style="background:#ff1e1e">BotGuard</span></span><span>${jt("slide_4_heat", "地雷が増えるほど熱く光る。熱いほど判定が確か")}</span></div><div class="e99"><span class="e9c" style="font:italic 900 20px Georgia,serif">i</span><span>${jt("slide_4_info", "動物たちの戦略")}</span></div><div class="e99"><span class="e9c"><svg viewBox="0 0 24 24" width="22" height="22"><line x1="5" y1="3" x2="5" y2="21" stroke="#1b2420" stroke-width="1.6"/><rect x="3" y="7" width="4" height="9" fill="#ef5350" stroke="#1b2420"/><line x1="12" y1="2" x2="12" y2="20" stroke="#1b2420" stroke-width="1.6"/><rect x="10" y="5" width="4" height="7" fill="#2fbf71" stroke="#1b2420"/><line x1="19" y1="5" x2="19" y2="22" stroke="#1b2420" stroke-width="1.6"/><rect x="17" y="9" width="4" height="10" fill="#2fbf71" stroke="#1b2420"/></svg></span><span>${jt("slide_4_chart", "マスの値動き")}</span></div></div>`,
     ],
     en: [
       `<div class="ob-vis"><div class="ob-grid"><div class="ob-cell"><img class="ob-tok" style="--ring:#e0302a" src="assets/animals/bear_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#2a3fe0" src="assets/animals/elephant_confident.webp" alt=""></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"></div><div class="ob-cell"><img class="ob-tok" style="--ring:#f2c230" src="assets/animals/rabbit_confident.webp" alt=""></div><div class="ob-cell"></div></div></div><div class="ob-copy">Each animal uses its own strategy to predict a safe tile. Which animal has which strategy is a secret.</div>`,
@@ -500,29 +514,29 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     try { localStorage.setItem("bg_lang", lang); } catch (_) {}
     const isEn = lang === "en";
     const topBtn = document.getElementById("e42top"); if (topBtn) topBtn.textContent = isEn ? "日本語" : "EN";
-    const el97 = document.getElementById("e97"); if (el97) el97.textContent = isEn ? "Scan Accuracy" : "予想正確度";
-    const el63 = document.getElementById("e63"); if (el63) el63.textContent = isEn ? "Certainty" : "判定の確かさ";
-    const el56 = document.getElementById("e56"); if (el56) el56.textContent = isEn ? "BotGuard: Scan which animal?" : "BotGuard：どれを調べる？";
-    const el89 = document.getElementById("e89"); if (el89) el89.textContent = isEn ? "With few mines, even weak strategies pass with ✓" : "地雷が少ないうちは、弱い戦略も ✓ になる";
-    const el8t = document.getElementById("e8t"); if (el8t) el8t.textContent = isEn ? "Animal Strategies" : "動物たちの戦略";
-    const el8d1 = document.getElementById("e8d1"); if (el8d1) el8d1.textContent = isEn ? "Each animal picks tiles using one of these 3 strategies (hidden each run):" : "3匹にはそれぞれ戦略があって、その戦略でマスを選んでいる。戦略は次の3つ。どの子がどれかは秘密";
+    const el97 = document.getElementById("e97"); if (el97) el97.textContent = isEn ? "Scan Accuracy" : jt("hud_accuracy", "予想正確度");
+    const el63 = document.getElementById("e63"); if (el63) el63.textContent = isEn ? "Certainty" : jt("hud_certainty", "判定の確かさ");
+    const el56 = document.getElementById("e56"); if (el56) el56.textContent = isEn ? "BotGuard: Scan which animal?" : jt("scan_title", "BotGuard：どれを調べる？");
+    const el89 = document.getElementById("e89"); if (el89) el89.textContent = isEn ? "With few mines, even weak strategies pass with ✓" : jt("scan_hint", "地雷が少ないうちは、弱い戦略も ✓ になる");
+    const el8t = document.getElementById("e8t"); if (el8t) el8t.textContent = isEn ? "Animal Strategies" : jt("info_title", "動物たちの戦略");
+    const el8d1 = document.getElementById("e8d1"); if (el8d1) el8d1.textContent = isEn ? "Each animal picks tiles using one of these 3 strategies (hidden each run):" : jt("info_intro", "3匹にはそれぞれ戦略があって、その戦略でマスを選んでいる。戦略は次の3つ。どの子がどれかは秘密");
     const el8d2 = document.getElementById("e8d2"); if (el8d2) el8d2.innerHTML = isEn
       ? "・ATR Shock-Avoid: skips candles with abnormally large moves<br>・20-Bar Breakout: rides breaks above/below the last 20 candles<br>・SMA 6/24 Trend: follows short vs. long moving average cross"
-      : "・ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける<br>・20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る<br>・SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める";
+      : jt("info_strats", "・ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける\n・20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る\n・SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める").replace(/\n/g, "<br>");
     const el8d3 = document.getElementById("e8d3"); if (el8d3) el8d3.textContent = isEn
       ? "BotGuard scans 1 animal once. If an early ✓-stamped animal later hits a mine, BotGuard itself becomes TOMBSTONED."
-      : "BotGuard を使うと、1匹の戦略を1回だけ調べられる（序盤の甘いスキャンが外れると BotGuard 自体が TOMBSTONED になる）";
-    const el8gt = document.getElementById("e8g-title"); if (el8gt) el8gt.textContent = isEn ? "Gno.land On-Chain Audit Ledger (Onyx Testnet)" : "Gno.land オンチェーン監査台帳（Onyx Testnet）";
+      : jt("info_bg", "BotGuard を使うと、1匹の戦略を1回だけ調べられる（序盤の甘いスキャンが外れると BotGuard 自体が TOMBSTONED になる）");
+    const el8gt = document.getElementById("e8g-title"); if (el8gt) el8gt.textContent = isEn ? "Gno.land On-Chain Audit Ledger (Onyx Testnet)" : jt("info_gno_title", "Gno.land オンチェーン監査台帳（Onyx Testnet）");
     const el8gd = document.getElementById("e8g-desc"); if (el8gd) el8gd.innerHTML = isEn
       ? '・Queries strategy IDs, E-Value gates & TOMBSTONED status from <a href="https://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard" target="_blank" rel="noopener" style="color:#1e7a4c;font-weight:700">gno.land/r/.../v2/botguard</a>'
       : '・3匹の戦略ID・E-Value監査・TOMBSTONED判定を <a href="https://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard" target="_blank" rel="noopener" style="color:#1e7a4c;font-weight:700">gno.land/r/.../v2/botguard</a> からスキャン時に照会';
-    const el8gh = document.getElementById("e8g-hashlbl"); if (el8gh) el8gh.textContent = isEn ? "・Board SHA-256 commit: " : "・盤面ハッシュ（改ざん防止コミット）：";
-    const el8at = document.getElementById("e8a-title"); if (el8at) el8at.textContent = isEn ? "Plan A Exit Audit & Forced-Flow Triage" : "出口監査・強制フロー判定（案A）";
+    const el8gh = document.getElementById("e8g-hashlbl"); if (el8gh) el8gh.textContent = isEn ? "・Board SHA-256 commit: " : jt("info_gno_hash", "・盤面ハッシュ（改ざん防止コミット）：");
+    const el8at = document.getElementById("e8a-title"); if (el8at) el8at.textContent = isEn ? "Plan A Exit Audit & Forced-Flow Triage" : jt("info_audit_title", "出口監査・強制フロー判定（案A）");
     const el8an = document.getElementById("e8a-note"); if (el8an) el8an.textContent = isEn
       ? "Logs peacetime hidden correlation (>0.70) & exit depth; fires Type A (pseudo) vs. Type B (structural fatal) triage only when forced flow overlaps."
-      : "平時は隠れ相関(>0.70)・板厚を記録し、強制フロー重畳時のみ Type A（擬似破綻）vs. Type B（構造破綻）を二値判定";
-    const el8gdLink = document.getElementById("e8guide"); if (el8gdLink) { el8gdLink.textContent = isEn ? "Open Full Mechanics & Audit Guide ↗" : "詳しいゲームギミック・監査ルール解説を見る ↗"; el8gdLink.href = isEn ? "guide.html?lang=en" : "guide.html"; }
-    const el86 = document.getElementById("e86"); if (el86) el86.textContent = isEn ? "Close" : "閉じる";
+      : jt("info_audit_note", "平時は隠れ相関(>0.70)・板厚を記録し、強制フロー重畳時のみ Type A（擬似破綻）vs. Type B（構造破綻）を二値判定");
+    const el8gdLink = document.getElementById("e8guide"); if (el8gdLink) { el8gdLink.textContent = isEn ? "Open Full Mechanics & Audit Guide ↗" : jt("info_guide_btn", "詳しいゲームギミック・監査ルール解説を見る ↗"); el8gdLink.href = isEn ? "guide.html?lang=en" : "guide.html"; }
+    const el86 = document.getElementById("e86"); if (el86) el86.textContent = isEn ? "Close" : jt("info_close", "閉じる");
     drawOb();
     if (typeof renderExitAudit === "function" && typeof latestAudit !== "undefined") renderExitAudit(latestAudit);
     if (typeof window._renderProgress === "function") window._renderProgress();
@@ -731,12 +745,12 @@ body[data-lay="C"] { --panel-x: 11vmin; }
       if (!t) { t = document.createElement("span"); r.appendChild(t); }
       if (bgTombstoned) {
         t.className = "e64 e68";
-        t.textContent = lang === "en" ? `BotGuard TOMBSTONED (false ✓ at k=${scanK})` : `BotGuard TOMBSTONED（地雷${scanK}個の偽✓）`;
+        t.textContent = lang === "en" ? `BotGuard TOMBSTONED (false ✓ at k=${scanK})` : jt("scan_badge_tomb", "BotGuard TOMBSTONED（地雷{k}個の偽✓）", { k: scanK });
       } else {
         t.className = "e64 " + (scanRes === "bad" ? "e66" : (scanK < 6 ? "e65 e67" : "e65"));
         t.textContent = scanRes === "bad"
-          ? (lang === "en" ? `BotGuard ✗ OUT (k=${scanK})` : `BotGuard ✗ 退場（地雷${scanK}個）`)
-          : (lang === "en" ? `BotGuard ✓ (k=${scanK})` : `BotGuard ✓（地雷${scanK}個）`);
+          ? (lang === "en" ? `BotGuard ✗ OUT (k=${scanK})` : jt("scan_badge_bad", "BotGuard ✗ 退場（地雷{k}個）", { k: scanK }))
+          : (lang === "en" ? `BotGuard ✓ (k=${scanK})` : jt("scan_badge_ok", "BotGuard ✓（地雷{k}個）", { k: scanK }));
       }
     });
   }
@@ -778,7 +792,7 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     if (pop) setTimeout(() => gaugeDots.forEach((d) => d.classList.remove("e60")), 300);
     elScan.classList.toggle("e61", played >= UNLOCK && scanLeft > 0);
   }
-  function showRec() { recEls.forEach((r, a) => { r.textContent = a === outA ? (lang === "en" ? "OUT" : "退場") : `${hits[a]}/${played}`; }); }
+  function showRec() { recEls.forEach((r, a) => { r.textContent = a === outA ? (lang === "en" ? "OUT" : jt("hud_out", "退場")) : `${hits[a]}/${played}`; }); }
   function glow(a) {
     if (over) return;
     B.markValidAction("animal", { board: bi + 1, animal: KEYS[a] }); X.animal_clicks++;
@@ -842,23 +856,18 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     return `<svg width="${W}" height="${Ht}" viewBox="0 0 ${W} ${Ht}" style="display:block;margin:4px 0">${g}</svg>`;
   }
   function tileTip(i) {
-    const c = boards[bi].cells[i];
+    const b = boards[bi], c = b.cells[i], col = i % 3;
     const st = assetStats(c.asset);
     const sign = st.chg3 >= 0 ? "+" : "";
     const cls = st.chg3 >= 0 ? "up" : "dn";
-    const assets = sess.assets || ["BTC", "ETH", "SOL"];
-    const cmp = assets.map((as) => {
-      const a = assetStats(as);
-      const sg = a.chg3 >= 0 ? "+" : "";
-      return `<span class="${as === c.asset ? "cur" : ""}">${as} ${sg}${a.chg3.toFixed(1)}% / ${a.volBps}bp</span>`;
+    const times = b.times || [];
+    const slots = [0, 1, 2].map((q) => {
+      const t = (times[q] || "").split(" ").pop() || `#${q + 1}`;
+      return `<div class="tip-slot${q === col ? " on" : ""}">${q === col ? "▶ " : ""}${t}</div>`;
     }).join("");
-    const head = lang === "en"
-      ? `<div class="tip-head"><b>${c.asset} · ${c.time} (+1h)</b><span class="tip-chg ${cls}">3h ${sign}${st.chg3.toFixed(2)}% · Vol ${st.volBps}bp</span></div>`
-      : `<div class="tip-head"><b>${c.asset}　${c.time}〜1時間</b><span class="tip-chg ${cls}">直近3h ${sign}${st.chg3.toFixed(2)}%｜値幅 ${st.volBps}bp</span></div>`;
-    const foot = lang === "en"
-      ? `Dashed line = 24h avg | Highlighted ? = this tile`
-      : `点線＝24h平均／黄枠？＝このマス（3通貨の直近3h変化＆平均値幅比較）`;
-    return `${head}${candleSvg(c.asset, i % 3, 14, 128)}<div style="font-size:.86em;color:#cbd5e1">${foot}</div><div class="tip-cmp">${cmp}</div>`;
+    const slotTxt = lang === "en" ? `Hour ${col + 1} of 3` : `3時間のうち ${col + 1}本目`;
+    return `<div class="tip-head"><b>${c.asset} · ${slotTxt}</b><span class="tip-chg ${cls}">${sign}${st.chg3.toFixed(2)}% / ${st.volBps}bp</span></div>`
+      + `<div class="tip-slots">${slots}</div>`;
   }
   // 動物：戦略の候補だけ。どれが割り当てられているか、どれが良いかは出さない
   const ALGO_TIP = "<b>この子の戦略は、次のどれか</b>\n・ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける\n・20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る\n・SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める\nどれが割り当てられているかは秘密";
@@ -889,8 +898,17 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     const t = document.createElement("div"); t.className = "e5"; t.setAttribute("data-k", "v");
     t.addEventListener("click", () => { tipOff(); pick(i); }); elGrid.appendChild(t); tiles.push(t);
     t.addEventListener("mouseenter", () => { X.tip_tile++; if (chartOn) X.tip_tile_chart++; });
-    t.addEventListener("mousemove", (ev) => { if (!locked && chartOn) tipAt(ev, tileTip(i)); });
-    t.addEventListener("mouseleave", tipOff);
+    t.addEventListener("mousemove", (ev) => {
+      if (!locked && chartOn) {
+        tipAt(ev, tileTip(i));
+        const row = Math.floor(i / 3);
+        elPanel.querySelectorAll(".e83").forEach((el, r) => el.classList.toggle("hov", r === row));
+      }
+    });
+    t.addEventListener("mouseleave", () => {
+      tipOff();
+      elPanel.querySelectorAll(".e83").forEach((el) => el.classList.remove("hov"));
+    });
   }
 
   function render() {
@@ -900,7 +918,7 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     function renderProgress() {
       const bb = boards[bi];
       const pct = Math.max(2, Math.min(100, ((bi + 1) / boards.length) * 100));
-      const mineLbl = lang === "en" ? `${bb.k} Mine${bb.k > 1 ? "s" : ""}` : `地雷 ${bb.k}個`;
+      const mineLbl = lang === "en" ? `${bb.k} Mine${bb.k > 1 ? "s" : ""}` : jt("hud_mines", "地雷 {k}個", { k: bb.k });
       elProg.innerHTML = `<div class="e15-bar"><div class="e15-fill" style="width:${pct}%"></div><div class="e15-knob" style="left:${pct}%"></div></div>`
         + `<div class="e15-meta"><span class="e15-pill">${bi + 1} / ${boards.length}</span><span class="e15-pill mine">${mineLbl}</span></div>`;
     }
@@ -923,9 +941,9 @@ body[data-lay="C"] { --panel-x: 11vmin; }
   const elResult = document.getElementById("e1c");
   // リザルトで動物を押したときだけ、その子の戦略の実際を出す（既定は隠す）
   const STRAT_REAL = {
-    ja: { "gmo-alt-guard-01": "ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける",
-          "bb-eth-bo-01": "20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る",
-          "gmo-btc-sma-01": "SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める" },
+    ja: { "gmo-alt-guard-01": jt("strat_guard", "ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける"),
+          "bb-eth-bo-01": jt("strat_bo", "20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る"),
+          "gmo-btc-sma-01": jt("strat_sma", "SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める") },
     en: { "gmo-alt-guard-01": "ATR shock-avoid: skips candles whose shock is large versus recent moves",
           "bb-eth-bo-01": "20-bar breakout: rides moves that break the last 20 highs or lows",
           "gmo-btc-sma-01": "SMA 6/24 trend: decides by whether the short average is above the long one" } };
@@ -944,13 +962,13 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     const bHash = (sess.board_hash || "").slice(0, 10);
     const elHash = document.getElementById("e8g"); if (elHash) elHash.textContent = bHash ? `${bHash}... (${sess.market_window || sess.id})` : sess.id;
     const tombBanner = bgTombstoned
-      ? `<div class="e1e" style="color:#fecaca;font-size:2.4vmin">${lang === "en" ? `⚠ BotGuard TOMBSTONED (early ✓ at k=${scanK} failed)` : `⚠ BotGuard 自体が TOMBSTONED（地雷${scanK}個の早期✓が破綻）`}</div>`
+      ? `<div class="e1e" style="color:#fecaca;font-size:2.4vmin">${lang === "en" ? `⚠ BotGuard TOMBSTONED (early ✓ at k=${scanK} failed)` : jt("result_tomb_banner", "⚠ BotGuard 自体が TOMBSTONED（地雷{k}個の早期✓が破綻）", { k: scanK })}</div>`
       : "";
     elResult.innerHTML = `<div class="e1d">${reached}<small>/${boards.length}</small></div>`
-      + `<div class="e1e${newBest ? " e1f" : ""}">${newBest ? (lang === "en" ? "NEW BEST" : "ベスト更新") : (lang === "en" ? `Best ${best}/${boards.length}` : `ベスト ${best}/${boards.length}`)}　⏱ ${tm}</div>`
+      + `<div class="e1e${newBest ? " e1f" : ""}">${newBest ? (lang === "en" ? "NEW BEST" : jt("result_new_best", "ベスト更新")) : (lang === "en" ? `Best ${best}/${boards.length}` : jt("result_best", "ベスト {best}/{total}", { best, total: boards.length }))}　⏱ ${tm}</div>`
       + tombBanner
       + `<div class="e1g">${faces}</div><div class="e1n" id="e1n"></div>`
-      + `<div class="e1s"><button id="e1cp" data-k="v">${lang === "en" ? "Copy Result" : "結果をコピー"}</button><button class="e1t" id="e1tw" data-k="v">X</button></div>`;
+      + `<div class="e1s"><button id="e1cp" data-k="v">${lang === "en" ? "Copy Result" : jt("result_copy", "結果をコピー")}</button><button class="e1t" id="e1tw" data-k="v">X</button></div>`;
     const scanTxt = scanA >= 0 ? `BotGuard ${scanRes === "bad" ? "✗" : "✓"} (k=${scanK}, ${(profiles[KEYS[scanA]] || {}).gno_strategy_id || ""})` : (lang === "en" ? "No Scan" : "スキャン未使用");
     const shareText = lang === "en"
       ? `BotGuard 3x3: ${reached}/${boards.length} (⏱ ${tm}) | ${scanTxt} | Board #${bHash || sess.id}\nhttps://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard`
@@ -958,7 +976,7 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     const cpBtn = document.getElementById("e1cp");
     cpBtn.addEventListener("click", async () => {
       B.markValidAction("share_copy", { reached });
-      try { await navigator.clipboard.writeText(shareText); cpBtn.textContent = lang === "en" ? "Copied!" : "コピー済み"; } catch (_) {}
+      try { await navigator.clipboard.writeText(shareText); cpBtn.textContent = lang === "en" ? "Copied!" : jt("result_copied", "コピー済み"); } catch (_) {}
     });
     document.getElementById("e1tw").addEventListener("click", () => {
       B.markValidAction("share_x", { reached });

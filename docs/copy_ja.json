@@ -1,0 +1,42 @@
+{
+  "slide_1": "3匹はそれぞれの戦略で、地雷のないマスを予想してくれる。どの子がどの戦略かは秘密",
+  "slide_2": "BotGuardで1匹の戦略を1回だけ調べられる。✗ が出た子は退場",
+  "slide_3_safe": "安全（✓）",
+  "slide_3_mine": "地雷（爆弾）",
+  "slide_3_body": "盤面が進むほど地雷が増える。地雷は、その1時間に大きく値下がりしたマス。後半は運任せじゃない。考えていちばん安全なマスを選ぶ勝負",
+  "slide_4_heat": "地雷が増えるほど熱く光る。熱いほど判定が確か",
+  "slide_4_info": "動物たちの戦略",
+  "slide_4_chart": "マスの値動き",
+
+  "hud_mines": "地雷 {k}個",
+  "hud_accuracy": "予想正確度",
+  "hud_certainty": "判定の確かさ",
+  "hud_out": "退場",
+
+  "scan_title": "BotGuard：どれを調べる？",
+  "scan_hint": "地雷が少ないうちは、弱い戦略も ✓ になる",
+  "scan_badge_bad": "BotGuard ✗ 退場（地雷{k}個）",
+  "scan_badge_ok": "BotGuard ✓（地雷{k}個）",
+  "scan_badge_tomb": "BotGuard TOMBSTONED（地雷{k}個の偽✓）",
+
+  "info_title": "動物たちの戦略",
+  "info_intro": "3匹にはそれぞれ戦略があって、その戦略でマスを選んでいる。戦略は次の3つ。どの子がどれかは秘密",
+  "info_strats": "・ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける\n・20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る\n・SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める",
+  "info_bg": "BotGuard を使うと、1匹の戦略を1回だけ調べられる（序盤の甘いスキャンが外れると BotGuard 自体が TOMBSTONED になる）",
+  "info_gno_title": "Gno.land オンチェーン監査台帳（Onyx Testnet）",
+  "info_gno_hash": "・盤面ハッシュ（改ざん防止コミット）：",
+  "info_audit_title": "出口監査・強制フロー判定（案A）",
+  "info_audit_note": "平時は隠れ相関(>0.70)・板厚を記録し、強制フロー重畳時のみ Type A（擬似破綻）vs. Type B（構造破綻）を二値判定",
+  "info_guide_btn": "詳しいゲームギミック・監査ルール解説を見る ↗",
+  "info_close": "閉じる",
+
+  "result_new_best": "ベスト更新",
+  "result_best": "ベスト {best}/{total}",
+  "result_tomb_banner": "⚠ BotGuard 自体が TOMBSTONED（地雷{k}個の早期✓が破綻）",
+  "result_copy": "結果をコピー",
+  "result_copied": "コピー済み",
+
+  "strat_guard": "ATR急変回避型：直近の値動きに比べて急変が大きい足を避ける",
+  "strat_bo": "20本ブレイクアウト型：直近20本の高値・安値を抜けた勢いに乗る",
+  "strat_sma": "SMA 6/24 トレンド型：短期平均が長期平均より上かどうかで決める"
+}
