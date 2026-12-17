@@ -455,7 +455,15 @@ body[data-lay="C"] { --panel-x: 11vmin; }
   const T0 = performance.now();
   const HOLD = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--hold-ms")) || 900;
   const END_HOLD = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--end-hold-ms")) || 300;
-  const KEYS = ["fox", "owl", "crow"];
+  let KEYS = ["fox", "owl", "crow"];
+  function shuffleKeys() {
+    KEYS = ["fox", "owl", "crow"];
+    for (let i = KEYS.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [KEYS[i], KEYS[j]] = [KEYS[j], KEYS[i]];
+    }
+  }
+  shuffleKeys();
   const SPRITES = ["bear", "elephant", "rabbit"];
   const RING = ["#e0302a", "#2a3fe0", "#f2c230"];
   const PINC = ["e11", "e12", "e13"];
@@ -1088,6 +1096,7 @@ body[data-lay="C"] { --panel-x: 11vmin; }
     elRetry.classList.remove("e17"); elDim.classList.remove("e17"); elResult.classList.remove("e17"); gameT0 = null;
     sessIdx = (sessIdx + 1 + Math.floor(Math.random() * (data.sessions.length - 1))) % data.sessions.length;
     sess = data.sessions[sessIdx]; boards = sess.boards; profiles = sess.bot_profiles || {}; X.sessions_played.push(sess.id);
+    shuffleKeys();
     bi = 0; over = false; scanLeft = 1; selA = -1; scanA = -1; scanRes = null; outA = -1; gScan = null; bgTombstoned = false; elScan.classList.remove("e-tomb"); elChooser.classList.remove("e17");
     hits = [0, 0, 0]; played = 0; showGauge(false); elScanImg.src = "assets/mock/btn_scan.png"; elScan.classList.remove("e28"); elScan.setAttribute("data-k", "v");
     render();
