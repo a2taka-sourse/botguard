@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BotGuard — Mechanics & On-Chain Audit Guide</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #eef7e3;
+    color: #1f2d1b;
+    line-height: 1.65;
+    padding: 24px 16px 56px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    background: #fffdf7; border: 2.5px solid #2b4a1f; border-radius: 18px; padding: 18px 22px;
+    box-shadow: 0 8px 20px rgba(31, 45, 27, 0.08);
+  }
+  header h1 { font-size: 26px; font-weight: 900; color: #1b3b12; }
+  .top-actions { display: flex; gap: 10px; align-items: center; }
+  .btn {
+    display: inline-block; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 800;
+    text-decoration: none; cursor: pointer; border: 2px solid #1b2420; background: #1b2420; color: #fff;
+  }
+  .btn.alt { background: #fff; color: #1b2420; }
+  section {
+    background: #fffdf7; border: 2px solid #cddbbd; border-radius: 16px; padding: 20px 22px;
+    box-shadow: 0 4px 14px rgba(31, 45, 27, 0.05);
+  }
+  h2 { font-size: 18px; font-weight: 900; color: #1f4d14; margin-bottom: 10px; }
+  p + p, ul { margin-top: 8px; }
+  ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+  .card { background: #f6faef; border: 1.5px solid #c4d8ae; border-radius: 12px; padding: 12px 14px; }
+  .card b { display: block; margin-bottom: 4px; color: #1b3b12; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; margin-right: 4px; }
+  .tag.live { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .tag.tomb { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .tag.typea { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .links a { color: #166534; font-weight: 800; font-size: 14px; }
+  [data-lang] { display: none; }
+  body[data-cur="ja"] [data-lang="ja"] { display: block; }
+  body[data-cur="en"] [data-lang="en"] { display: block; }
+</style>
+</head>
+<body data-cur="ja">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>BotGuard — <span id="sub">ゲームギミック＆オンチェーン監査ガイド</span></h1>
+    </div>
+    <div class="top-actions">
+      <button class="btn alt" id="langBtn">EN</button>
+      <a class="btn" id="backBtn" href="index.html">← ゲームに戻る</a>
+    </div>
+  </header>
+
+  <section data-lang="ja">
+    <h2>1. 3×3 盤面と「地雷」の正体（ゼロ乱数・実相場）</h2>
+    <p>BotGuard の 3×3 マスは乱数ではなく、<strong>GMO Coin の実相場 1時間足（BTC / ETH / SOL × 連続3時間 = 9マス）</strong>から決定論的に生成されます。</p>
+    <ul>
+      <li><strong>安全（✓）</strong>：直近ボラティリティに対して急落しなかった足。</li>
+      <li><strong>地雷（爆弾）</strong>：その1時間に、ふだんの値幅と比べて大きく値下がり（ショック急落）した足。盤面が進むほど地雷の数が増えます。</li>
+    </ul>
+  </section>
+
+  <section data-lang="en">
+    <h2>1. Zero-RNG 3×3 Board & Real-Market Mines</h2>
+    <p>Every 3×3 board is deterministically mapped from <strong>live GMO Coin 1H candles (BTC / ETH / SOL × 3 consecutive hours = 9 tiles)</strong> — zero random number generation.</p>
+    <ul>
+      <li><strong>Safe (✓)</strong>: Candles that did not suffer an outsized downside shock relative to recent volatility.</li>
+      <li><strong>Mine (Bomb)</strong>: Candles with the largest ATR-normalized downside shock. As you advance toward 36/36, the mine count rises.</li>
+    </ul>
+  </section>
+
+  <section data-lang="ja">
+    <h2>2. 3匹の戦略エージェント（どの子がどれかは毎回秘密）</h2>
+    <div class="grid">
+      <div class="card">
+        <span class="tag live">LIVE</span>
+        <b>ATR 急変回避型（Guardrail）</b>
+        直近値幅に比べて急変が大きい足を避け、E-Value 監査・日次サーキットブレーカーを通過した本物戦略。
+      </div>
+      <div class="card">
+        <span class="tag tomb">TOMBSTONED</span>
+        <b>20本ブレイクアウト型（逆選択）</b>
+        序盤の穏やかな相場では当たるが、地雷が増える高ショック帯（k≥6）で約定逆選択により崩壊する。
+      </div>
+      <div class="card">
+        <span class="tag tomb">TOMBSTONED</span>
+        <b>SMA 6/24 トレンド型（まぐれ）</b>
+        単純移動平均クロス。統計的エッジがなく、地雷4個以上（k≥4）でプラセボ未満が露呈する。
+      </div>
+    </div>
+  </section>
+
+  <section data-lang="en">
+    <h2>2. Three Strategy Agents (Hidden Assignment Each Run)</h2>
+    <div class="grid">
+      <div class="card">
+        <span class="tag live">LIVE</span>
+        <b>ATR Shock-Avoid (Guardrail)</b>
+        Skips candles with abnormal volatility shocks; passes deflated E-Value verification with daily circuit breakers.
+      </div>
+      <div class="card">
+        <span class="tag tomb">TOMBSTONED</span>
+        <b>20-Bar Breakout (Adverse Selection)</b>
+        Looks strong early on calm boards, but breaks down under adverse selection once mine density reaches k≥6.
+      </div>
+      <div class="card">
+        <span class="tag tomb">TOMBSTONED</span>
+        <b>SMA 6/24 Trend (Lucky Placebo)</b>
+        Naive moving-average crossover with no statistical edge; exposed once k≥4 mines appear.
+      </div>
+    </div>
+  </section>
+
+  <section data-lang="ja">
+    <h2>3. なぜ序盤の BotGuard スキャンは「BotGuard 自体が TOMBSTONED」になるのか？</h2>
+    <p>BotGuard は1プレイにつき1回だけ、Gno.land オンチェーン台帳と現在相場の厳しさ（地雷数 k）を照合します。</p>
+    <ul>
+      <li>地雷が少ない序盤（青〜黄ゲージ）にスキャンすると、偽物戦略でもまだ破綻が表面化せず <strong>「仮の ✓（偽陽性）」</strong> が出ます。</li>
+      <li>その ✓ を信じて進み、<strong>その動物が後の盤面で地雷を踏むと、甘い条件で ✓ を出した BotGuard 自体が <code>TOMBSTONED</code> 状態に</strong>なります。</li>
+      <li>地雷が増えてボタンが赤く熱くなる（k≥6）まで待ってから使うほど、判定の確かさが最大化します。</li>
+    </ul>
+  </section>
+
+  <section data-lang="en">
+    <h2>3. Why Early Scans Turn BotGuard Itself <code>TOMBSTONED</code></h2>
+    <p>You can run BotGuard once per game to verify an animal against the Gno.land ledger under the current board's mine stress (k).</p>
+    <ul>
+      <li>Scanning too early (cool blue/amber tiers, low k) lets weak strategies slip through with a <strong>false-positive ✓</strong>.</li>
+      <li>If that ✓-approved animal later hits a mine, <strong>BotGuard itself becomes <code>TOMBSTONED</code></strong> — illustrating how premature backtest approval fails in live stress regimes.</li>
+      <li>Waiting until mine density heats the button red (k≥6) maximizes detection accuracy.</li>
+    </ul>
+  </section>
+
+  <section data-lang="ja">
+    <h2>4. 案A：暴落待機・出口監査（Type A vs. Type B 二値トリアージ）</h2>
+    <p>BotGuard v2 の Gno Realm（Onyx Testnet）では、平時の出口脆弱性（償還余力・板厚・<strong>隠れ相関 &gt; 0.70</strong>）を台帳に記録し、強制フロー（Forced Flow）が重なった瞬間だけ二値判定を発火させます。</p>
+    <ul>
+      <li><span class="tag typea">TYPE A</span> <strong>見出し過剰反応の擬似破綻</strong>：出口の板厚と構造健全性が強制売りを吸収できるため、不要な停止を起こさない。</li>
+      <li><span class="tag tomb">TYPE B</span> <strong>構造的致命傷（Exit Crunch）</strong>：隠れ相関 0.70 超＋強制フロー重畳や構造毀損を検知し、紐づく <code>LIVE</code> 戦略をオンチェーンで自動 <code>HALTED</code>。</li>
+    </ul>
+    <div class="links">
+      <a href="https://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard" target="_blank" rel="noopener">Onyx Testnet v2 台帳を見る ↗</a>
+      <a href="https://botguard-live-boards.onrender.com/audit" target="_blank" rel="noopener">Render ライブ出口監査 JSON ↗</a>
+      <a href="https://github.com/a2taka-sourse/botguard" target="_blank" rel="noopener">GitHub リポジトリ ↗</a>
+    </div>
+  </section>
+
+  <section data-lang="en">
+    <h2>4. Plan A: Standby Exit-Fragility Ledger & Type A vs. Type B Triage</h2>
+    <p>On Gno.land Onyx Testnet (<code>v2/botguard</code>), BotGuard logs peacetime exit fragility (redemption headroom, orderbook depth, <strong>hidden correlation &gt; 0.70</strong>) and fires deterministic triage only when Forced Flow overlaps:</p>
+    <ul>
+      <li><span class="tag typea">TYPE A</span> <strong>Headline Overreaction (Pseudo-Failure)</strong>: Exit depth and structural health absorb forced supply — no false halt.</li>
+      <li><span class="tag tomb">TYPE B</span> <strong>Structural Fatal Failure (Exit Crunch)</strong>: Hidden correlation &gt; 0.70 + forced flow or broken structural health automatically transitions linked <code>LIVE</code> strategies to <code>HALTED</code> on-chain.</li>
+    </ul>
+    <div class="links">
+      <a href="https://onyx.testnets.gno.land/r/g1vrctyvv7ueac95qjgevgwhgfv7lxehdm4rye4r/v2/botguard" target="_blank" rel="noopener">View Onyx Testnet v2 Ledger ↗</a>
+      <a href="https://botguard-live-boards.onrender.com/audit" target="_blank" rel="noopener">Live Render /audit JSON ↗</a>
+      <a href="https://github.com/a2taka-sourse/botguard" target="_blank" rel="noopener">GitHub Repository ↗</a>
+    </div>
+  </section>
+</div>
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  let lang = qs.get("lang") || localStorage.getItem("bg_lang") || "ja";
+  if (lang !== "en") lang = "ja";
+  const sub = document.getElementById("sub");
+  const langBtn = document.getElementById("langBtn");
+  const backBtn = document.getElementById("backBtn");
+  function apply() {
+    document.body.dataset.cur = lang;
+    document.documentElement.lang = lang;
+    localStorage.setItem("bg_lang", lang);
+    sub.textContent = lang === "en" ? "Mechanics & On-Chain Audit Guide" : "ゲームギミック＆オンチェーン監査ガイド";
+    langBtn.textContent = lang === "en" ? "日本語" : "EN";
+    backBtn.textContent = lang === "en" ? "← Back to Game" : "← ゲームに戻る";
+    backBtn.href = lang === "en" ? "index.html?lang=en" : "index.html";
+  }
+  langBtn.addEventListener("click", () => { lang = lang === "en" ? "ja" : "en"; apply(); });
+  apply();
+})();
+</script>
+</body>
+</html>
